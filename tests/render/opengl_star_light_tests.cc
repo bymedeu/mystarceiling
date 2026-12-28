@@ -1,5 +1,6 @@
 #include "opengl_test_context.hh"
 
+#include "appearance_trial_benchmark.hh"
 #include "appearance_trial_private.hh"
 
 #include <glad/gl.h>
@@ -10,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <limits>
 #include <string>
 
 #include <mystarceiling/core/appearance/scintillation.hh>
@@ -22,8 +24,8 @@ using msc::render::TrialSettings;
 
 namespace
 {
-    using msc::core::appearance::sample_twinkle;
     using msc::core::appearance::scintillation_frame;
+    using msc::render::test::reference_light;
     using VertexLights = std::array<std::array<float, 3>, 4>;
 
     void enable_feedback(trial::Resources& resources,
@@ -93,36 +95,10 @@ namespace
         return result;
     }
 
-    std::array<double, 3> reference_light(const TrialStar& star,
-                                          const trial::State& state)
-    {
-        const auto frame =
-            scintillation_frame(state.clock.seconds(), state.clock.exposure());
-        const auto gain = sample_twinkle(star.animation_key, frame,
-                                         star.enu.z(), state.settings.twinkle);
-        std::array light{star.colour.red / 255.0 * gain[0],
-                         star.colour.green / 255.0 * gain[1],
-                         star.colour.blue / 255.0 * gain[2]};
-        const auto t = std::clamp((star.magnitude - 1.0) / 4.0, 0.0, 1.0);
-        const auto saturation = 1.0 - t * t * (3.0 - 2.0 * t);
-        const auto luminance =
-            0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2];
-        const auto brightness =
-            state.settings.brightness * std::pow(10.0, -0.4 * star.magnitude);
-        std::ranges::transform(
-            light, light.begin(),
-            [brightness, luminance, saturation](double channel)
-            {
-                return brightness *
-                    (luminance + saturation * (channel - luminance));
-            });
-        return light;
-    }
-
     void expect_reference(const VertexLights& light, const TrialStar& star,
-                          const trial::State& state)
+                          const trial::State& state, bool neutral = false)
     {
-        const auto expected = reference_light(star, state);
+        const auto expected = reference_light(star, state, neutral);
         const auto scale =
             state.settings.brightness * std::pow(10.0, -0.4 * star.magnitude);
         for (std::size_t vertex = 0; vertex < light.size(); ++vertex)
@@ -133,8 +109,12 @@ namespace
                 // Float phase/trig, the 24-band sum and response slope <=10
                 // bound gain error. The convex colour mix cannot amplify it;
                 // scale by unmodulated light, including formerly zero channels.
+                // Neutral light has no phase/trig error: 32 float epsilons
+                // cover RGB8 normalization, smoothstep, mixing and pow.
+                const auto tolerance =
+                    neutral ? 32 * std::numeric_limits<float>::epsilon() : 2e-5;
                 EXPECT_NEAR(light[vertex][channel], expected[channel],
-                            2e-5 * scale);
+                            tolerance * scale);
             }
     }
 
@@ -215,4 +195,57 @@ TEST(OpenGlRegression, StartupClipsExposureAndMatchesCpuLight)
     context.state.clock.advance(1.0 / 240);
     ASSERT_NO_FATAL_FAILURE(context.draw());
     expect_reference(capture_light(*context.resources), star, context.state);
+}
+
+namespace
+{
+    void compare_identity_light(OpenGlContext& context, const TrialStar& star)
+    {
+        const auto source = trial::benchmark_vertex_source(
+            trial::BenchmarkShader::twinkle_identity);
+        ASSERT_NO_FATAL_FAILURE(
+            context.initialize_scene(std::array{star}, source.c_str()));
+        ASSERT_NO_FATAL_FAILURE(
+            enable_feedback(*context.resources, context.state.settings));
+        ASSERT_NO_FATAL_FAILURE(context.draw());
+        const auto identity = capture_light(*context.resources);
+        expect_reference(identity, star, context.state, true);
+        ASSERT_NO_FATAL_FAILURE(context.initialize_scene(std::array{star}));
+        ASSERT_NO_FATAL_FAILURE(
+            enable_feedback(*context.resources, context.state.settings));
+        context.state.settings.twinkle.strength = 0;
+        ASSERT_NO_FATAL_FAILURE(context.draw());
+        const auto neutral = capture_light(*context.resources);
+        expect_reference(neutral, star, context.state, true);
+        for (std::size_t v = 0; v < identity.size(); ++v)
+            for (std::size_t c = 0; c < identity[v].size(); ++c)
+                EXPECT_NEAR(identity[v][c], neutral[v][c],
+                            32 * std::numeric_limits<float>::epsilon() *
+                                std::abs(neutral[v][c]));
+    }
+} // namespace
+
+TEST(OpenGlRegression, IdentityVertexLightMatchesUnitGainAndNeutralProduction)
+{
+    OpenGlContext context;
+    const auto available = context.open();
+    if (!available)
+        GTEST_SKIP() << available.error();
+    const std::array stars{
+        TrialStar{{0, 0, 1}, -1.25, {255, 128, 32}, {0, 0}},
+        TrialStar{{0, .6, .8}, 1.125, {17, 255, 93}, {1, 0x80000000U}},
+        TrialStar{{0, 0, 1}, 3, {255, 32, 8}, {81, 9}},
+        TrialStar{{.9921567416492215, 0, .125},
+                  5.5,
+                  {0, 1, 255},
+                  {0xffffffffU, 0x12345678U}},
+        TrialStar{{.72, 0, .69}, 6, {255, 1, 32}, {12, 34}},
+        TrialStar{{0, 0, 1}, 7, {255, 255, 255}, {34, 56}},
+        TrialStar{{0, 0, -1}, -3, {255, 255, 255}, {78, 90}}};
+    for (const auto& star : stars)
+    {
+        context.state.settings.twinkle.strength = 1;
+        context.state.clock.advance(1.0 / 30);
+        ASSERT_NO_FATAL_FAILURE(compare_identity_light(context, star));
+    }
 }

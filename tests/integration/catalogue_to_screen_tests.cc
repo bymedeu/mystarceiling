@@ -2,7 +2,7 @@
 
 #include <mystarceiling/catalogue/hipparcos_csv.hh>
 #include <mystarceiling/core/astronomy/star.hh>
-#include "cli/m1_scene.hh"
+#include "../cli/view_scene_fixture.hh"
 
 #include <filesystem>
 #include <mystarceiling/catalogue/gaia_csv.hh>
@@ -61,14 +61,14 @@ namespace
     };
 } // namespace
 
-TEST(CatalogueToScreenTest, ProjectsKnownGaiaSourceForFixedM1Scene)
+TEST(CatalogueToScreenTest, ProjectsKnownGaiaSourceForFixedViewScene)
 {
     const TemporaryGzip fixture{std::string{header} +
                                 std::string{known_visible_row}};
     const auto loaded = load_gaia_csv_gzip(fixture.filename(), 1);
     ASSERT_TRUE(loaded.has_value()) << loaded.error().detail;
     ASSERT_EQ(loaded->stars.size(), 1);
-    const auto scene = msc::cli::make_m1_scene(loaded->stars);
+    const auto scene = msc::cli::test::toulouse_scene(loaded->stars);
     ASSERT_EQ(scene.stars.size(), 1);
     const auto projected =
         project_zenith_perspective(scene.stars.front().enu, 1280.0 / 720.0);
@@ -90,7 +90,7 @@ TEST(CatalogueToScreenTest,
     const auto loaded =
         msc::catalogue::load_hipparcos_csv_gzip(fixture.filename());
     ASSERT_TRUE(loaded);
-    const auto scene = msc::cli::make_m1_scene(loaded->stars);
+    const auto scene = msc::cli::test::toulouse_scene(loaded->stars);
     ASSERT_EQ(scene.stars.size(), 1);
     const auto projected =
         project_zenith_perspective(scene.stars.front().enu, 1280.0 / 720.0);

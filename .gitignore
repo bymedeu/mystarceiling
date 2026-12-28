@@ -39,6 +39,7 @@
 
 build/
 bin/
+/benchmark-results/
 .cache
 .conan2
 .cache/
@@ -46,6 +47,7 @@ compile_commands.json
 /CMakeUserPresets.json
 
 *.private.*
+/docs/handoff.md
 
 # Large Gaia acquisition artifacts; distribution is not configured yet
 data/gaia-dr3/*.gz

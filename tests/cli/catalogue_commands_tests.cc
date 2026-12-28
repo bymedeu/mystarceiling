@@ -1,7 +1,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include "cli/launch.hh"
-#include "cli/m1_scene.hh"
+#include "cli/view_scene.hh"
 #include "launch_test_support.hh"
 
 #include <algorithm>
@@ -59,7 +59,7 @@ namespace
             output.str("");
             errors.str("");
             return msc::cli::run_cli(argv.size(), argv.data(), output, errors,
-                                     [&](const msc::cli::M1Scene&)
+                                     [&](const msc::cli::ViewScene&)
                                      { shown = true; });
         }
 

@@ -306,12 +306,15 @@ namespace msc::catalogue
         }
 
         std::expected<std::size_t, BinaryCatalogueError>
-        allocation_count(u64 count, std::optional<std::size_t> quantity)
+        selection_count(u64 count, std::optional<std::size_t> quantity,
+                        bool magnitude_limited)
         {
             const auto capacity = std::vector<CatalogueStar>{}.max_size();
             if (quantity)
             {
-                if (*quantity < 64 || std::cmp_greater(*quantity, count) ||
+                if (*quantity < 64 ||
+                    (!magnitude_limited &&
+                     std::cmp_greater(*quantity, count)) ||
                     *quantity > capacity)
                     return std::unexpected{error(
                         BinaryCatalogueErrorCode::InvalidQuantity,
@@ -320,7 +323,8 @@ namespace msc::catalogue
                             "; require at least 64 and at most vector "
                             "capacity " +
                             std::to_string(capacity))};
-                return *quantity;
+                return static_cast<std::size_t>(
+                    std::min<u64>(*quantity, count));
             }
             if (std::cmp_greater(count, capacity))
                 return std::unexpected{
@@ -329,11 +333,16 @@ namespace msc::catalogue
             return static_cast<std::size_t>(count);
         }
 
-        std::expected<std::vector<CatalogueStar>, BinaryCatalogueError>
-        read_records(std::istream& input, std::size_t count)
+        std::expected<CatalogueSelection, BinaryCatalogueError>
+        read_records(std::istream& input, u64 total, std::size_t count,
+                     std::optional<ApparentMagnitude> magnitude)
         {
-            std::vector<CatalogueStar> stars;
-            stars.reserve(count);
+            CatalogueSelection result{{},
+                                      count == total
+                                          ? SelectionStop::FileEnd
+                                          : SelectionStop::QuantityCap};
+            if (!magnitude)
+                result.stars.reserve(count);
             for (std::size_t index = 0; index < count; ++index)
             {
                 const auto record = read_record(input);
@@ -342,16 +351,21 @@ namespace msc::catalogue
                 const auto star = decode_record(*record);
                 if (!star)
                     return std::unexpected{star.error()};
-                stars.push_back(*star);
+                if (magnitude &&
+                    star->star().magnitude().gaia_g() > magnitude->gaia_g())
+                {
+                    result.stop = SelectionStop::MagnitudeBoundary;
+                    break;
+                }
+                result.stars.push_back(*star);
             }
-            return stars;
+            return result;
         }
 
-        std::expected<std::vector<CatalogueStar>, BinaryCatalogueError>
-        read_catalogue(const std::filesystem::path& filename,
-                       std::optional<std::size_t> quantity)
+        std::expected<u64, BinaryCatalogueError>
+        validated_count(std::istream& input,
+                        const std::filesystem::path& filename)
         {
-            std::ifstream input{filename, std::ios::binary};
             if (!input)
                 return std::unexpected{error(
                     BinaryCatalogueErrorCode::OpenFailed, filename.string())};
@@ -362,35 +376,41 @@ namespace msc::catalogue
             const auto header = read_header(input);
             if (!header)
                 return std::unexpected{header.error()};
-            const auto count = *header;
-            const auto size_result = validate_file_size(filename, count);
+            const auto size_result = validate_file_size(filename, *header);
             if (!size_result)
                 return std::unexpected{size_result.error()};
-
-            const auto selected = allocation_count(count, quantity);
-            if (!selected)
-                return std::unexpected{selected.error()};
-            return read_records(input, *selected);
+            return header;
         }
 
+        std::expected<CatalogueSelection, BinaryCatalogueError> read_catalogue(
+            const std::filesystem::path& filename,
+            std::optional<std::size_t> quantity,
+            std::optional<ApparentMagnitude> magnitude = std::nullopt)
+        {
+            std::ifstream input{filename, std::ios::binary};
+            const auto count = validated_count(input, filename);
+            if (!count)
+                return std::unexpected{count.error()};
+            const auto selected =
+                selection_count(*count, quantity, magnitude.has_value());
+            if (!selected)
+                return std::unexpected{selected.error()};
+            return read_records(input, *count, *selected, magnitude);
+        }
+
+        auto selected_stars(CatalogueSelection selection)
+        {
+            return std::move(selection.stars);
+        }
     } // namespace
 
     std::expected<BinaryCatalogueInfo, BinaryCatalogueError>
     read_binary_catalogue_info(const std::filesystem::path& filename)
     {
         std::ifstream input{filename, std::ios::binary};
-        if (!input)
-            return std::unexpected{
-                error(BinaryCatalogueErrorCode::OpenFailed, filename.string())};
-        const auto magic_result = read_magic_bytes(input, filename);
-        if (!magic_result)
-            return std::unexpected{magic_result.error()};
-        const auto count = read_header(input);
+        const auto count = validated_count(input, filename);
         if (!count)
             return std::unexpected{count.error()};
-        const auto length = validate_file_size(filename, *count);
-        if (!length)
-            return std::unexpected{length.error()};
         return BinaryCatalogueInfo{*count, header_size + *count * record_size};
     }
 
@@ -426,13 +446,21 @@ namespace msc::catalogue
     std::expected<std::vector<CatalogueStar>, BinaryCatalogueError>
     read_binary_catalogue(const std::filesystem::path& filename)
     {
-        return read_catalogue(filename, std::nullopt);
+        return read_catalogue(filename, std::nullopt).transform(selected_stars);
     }
 
     std::expected<std::vector<CatalogueStar>, BinaryCatalogueError>
     read_binary_catalogue(const std::filesystem::path& filename,
                           std::size_t quantity)
     {
-        return read_catalogue(filename, quantity);
+        return read_catalogue(filename, quantity).transform(selected_stars);
+    }
+
+    std::expected<CatalogueSelection, BinaryCatalogueError>
+    read_catalogue_selection(const std::filesystem::path& filename,
+                             std::size_t quantity,
+                             std::optional<ApparentMagnitude> magnitude)
+    {
+        return read_catalogue(filename, quantity, magnitude);
     }
 } // namespace msc::catalogue

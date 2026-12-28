@@ -5,6 +5,7 @@ add_library(mystarceiling_core
             coordinates/icrs_to_enu.cc
             projection/zenith_perspective.cc
             time/earth_rotation.cc
+            time/playback_clock.cc
 )
 
 target_compile_options(

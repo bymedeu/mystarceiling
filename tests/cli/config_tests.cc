@@ -27,7 +27,9 @@ TEST_F(LaunchTest, MissingConfigStoresDefaultsBeforeOverrides)
     EXPECT_EQ(effective.log_level, "off");
     const auto stored = load_settings({});
     EXPECT_EQ(stored.catalogue, root / "data/mystarceiling/catalogue.bin");
-    EXPECT_EQ(stored.quantity, 4096);
+    EXPECT_EQ(stored.quantity, 128000);
+    EXPECT_FALSE(stored.playback.paused);
+    EXPECT_EQ(stored.playback.speed, 100u);
     EXPECT_EQ(stored.log_file, "/tmp/mystarceiling.log");
     EXPECT_EQ(stored.log_level, "warning");
 }
@@ -39,6 +41,8 @@ TEST_F(LaunchTest, ExistingConfigIsPreservedAndPathsUseItsDirectory)
     const auto settings = load_settings({});
     EXPECT_EQ(settings.catalogue, config().parent_path() / "catalogue.bin");
     EXPECT_TRUE(settings.log_file.empty());
+    EXPECT_EQ(settings.quantity, 4096);
+    EXPECT_EQ(settings.capacity, 4096);
     EXPECT_EQ(read(config()), text);
 }
 
@@ -62,16 +66,16 @@ TEST_F(LaunchTest, RelativeExplicitConfigAndCliPathsUseWorkingDirectory)
 TEST_F(LaunchTest, DefaultLookingAndEmptyExplicitValuesOverride)
 {
     auto text = valid_config();
-    text.replace(text.find("4096"), 4, "9000");
+    text.replace(text.find("quantity = 4096"), 15, "quantity = 9000");
     text.replace(text.find("warning"), 7, "debug");
     text.replace(text.find("file = ''"), 9, "file = 'saved.log'");
     write(config(), text);
     Overrides overrides;
-    overrides.quantity = "4096";
+    overrides.quantity = "128000";
     overrides.log_level = "warning";
     overrides.log_file = "";
     const auto settings = load_settings(overrides);
-    EXPECT_EQ(settings.quantity, 4096);
+    EXPECT_EQ(settings.quantity, 128000);
     EXPECT_EQ(settings.log_level, "warning");
     EXPECT_TRUE(settings.log_file.empty());
 }
@@ -246,14 +250,14 @@ TEST_F(LaunchTest, MissingExplicitConfigIsCreatedWithoutChangingDefaultLocation)
     const auto settings = load_settings(overrides);
     EXPECT_TRUE(std::filesystem::exists(root / *overrides.config));
     EXPECT_FALSE(std::filesystem::exists(config()));
-    EXPECT_EQ(settings.quantity, 4096);
+    EXPECT_EQ(settings.quantity, 128000);
     EXPECT_EQ(settings.catalogue, root / "data/mystarceiling/catalogue.bin");
 }
 
 TEST_F(LaunchTest, BuilderDefaultsAndOverridesUseSamePathRules)
 {
     const auto defaults = load_settings({});
-    EXPECT_EQ(defaults.capacity, 4096);
+    EXPECT_EQ(defaults.capacity, 128000);
     EXPECT_EQ(defaults.gaia,
               root / "data/mystarceiling/sources/gaia-dr3.csv.gz");
     EXPECT_EQ(defaults.hipparcos,
@@ -269,4 +273,177 @@ TEST_F(LaunchTest, BuilderDefaultsAndOverridesUseSamePathRules)
     EXPECT_EQ(effective.hipparcos, root / "cli-hip.gz");
     EXPECT_EQ(effective.capacity, 64);
     EXPECT_EQ(read(config()), valid_config());
+}
+
+TEST_F(LaunchTest, ViewLocationIsReadWithoutRewritingTheConfig)
+{
+    const auto text = valid_config();
+    write(config(), text);
+    EXPECT_EQ(load_settings({}, true).location, "43.6045, 1.4440");
+    EXPECT_FALSE(load_settings({}).location.has_value());
+    EXPECT_EQ(read(config()), text);
+}
+
+TEST_F(LaunchTest, OnlyTheEffectiveViewLocationNeedsAStringValue)
+{
+    auto text = valid_config();
+    const std::string value = "'43.6045, 1.4440'";
+    text.replace(text.find(value), value.size(), "123");
+    write(config(), text);
+    EXPECT_THROW((void)load_settings({}, true), std::runtime_error);
+    EXPECT_NO_THROW((void)load_settings({}));
+    Overrides overrides;
+    overrides.location = "0, -100";
+    EXPECT_EQ(load_settings(overrides, true).location, "0, -100");
+    EXPECT_EQ(read(config()), text);
+}
+
+
+TEST_F(LaunchTest, ViewTimeAndZoneOverridesOnlyApplyToViewing)
+{
+    auto text = valid_config();
+    const auto time = text.find("time = ");
+    text.replace(time, text.find('\n', time) - time, "time = 123");
+    text.insert(text.find("[logging]"), "timezone = 456\n");
+    write(config(), text);
+    EXPECT_THROW((void)load_settings({}, true), std::runtime_error);
+    const auto catalogue = load_settings({});
+    EXPECT_FALSE(catalogue.time);
+    EXPECT_FALSE(catalogue.timezone);
+
+    Overrides overrides;
+    overrides.time = "now";
+    overrides.timezone = "Europe/Paris";
+    const auto view = load_settings(overrides, true);
+    EXPECT_EQ(view.time, "now");
+    EXPECT_EQ(view.timezone, "Europe/Paris");
+    EXPECT_EQ(read(config()), text);
+}
+
+TEST_F(LaunchTest, LegacyPlaybackDefaultsAndOverrides)
+{
+    auto text = valid_config();
+    write(config(), text);
+    const auto legacy = load_settings({}, true);
+    EXPECT_FALSE(legacy.playback.paused);
+    EXPECT_EQ(legacy.playback.speed, 100u);
+    EXPECT_EQ(legacy.playback_keys.pause, 'K');
+    EXPECT_EQ(legacy.playback_keys.picture, ' ');
+    EXPECT_EQ(legacy.playback_keys.close, 0x1b);
+    EXPECT_EQ(read(config()), text);
+
+    text.insert(text.find("[logging]"),
+                "time_paused = true\ntime_speed = 130\n");
+    text += "[view.keys]\npause_time = 'p'\nclose = 'Escape'\npicture_mode = "
+            "'Space'\nlook_up = 'u'\nzoom_in = 'z'\n";
+    write(config(), text);
+    const auto saved = load_settings({}, true);
+    EXPECT_TRUE(saved.playback.paused);
+    EXPECT_EQ(saved.playback.speed, 130u);
+    EXPECT_EQ(saved.playback_keys.pause, 'P');
+    EXPECT_EQ(saved.playback_keys.up, 'U');
+    EXPECT_EQ(saved.playback_keys.zoom_in, 'Z');
+    EXPECT_EQ(saved.playback_keys.zoom_out, 'Q');
+    Overrides overrides;
+    overrides.time_paused = "false";
+    overrides.time_speed = "4294967295";
+    const auto effective = load_settings(overrides, true);
+    EXPECT_FALSE(effective.playback.paused);
+    EXPECT_EQ(effective.playback.speed, 4294967295u);
+    EXPECT_EQ(effective.playback_keys.pause, 'P');
+}
+
+TEST_F(LaunchTest, PlaybackSettingsRejectMalformedTypesAndValues)
+{
+    for (const auto* setting :
+         {"time_paused = 1\n", "time_paused = 'true'\n", "time_speed = 1.0\n",
+          "time_speed = 0\n", "time_speed = -1\n", "time_speed = 4294967296\n",
+          "[view.keys]\nclose = 'F1'\n"})
+    {
+        SCOPED_TRACE(setting);
+        auto text = valid_config();
+        text.insert(text.find("[logging]"), setting);
+        write(config(), text);
+        EXPECT_THROW((void)load_settings({}, true), std::runtime_error);
+    }
+}
+
+TEST_F(LaunchTest, CameraBindingsShareConflictValidationWithPlayback)
+{
+    auto text = valid_config();
+    text += "[view.keys]\nlook_down = 'k'\n";
+    write(config(), text);
+    try
+    {
+        (void)load_settings({}, true);
+        FAIL() << "expected a conflicting binding";
+    }
+    catch (const std::runtime_error& error)
+    {
+        const std::string message = error.what();
+        EXPECT_NE(message.find("pause_time"), std::string::npos);
+        EXPECT_NE(message.find("look_down"), std::string::npos);
+    }
+}
+
+TEST_F(LaunchTest, MagnitudeAcceptsSignedTomlAndCliWithQuantityPrecedence)
+{
+    auto text = valid_config();
+    text.insert(text.find("[logging]"), "magnitude = -2\n");
+    write(config(), text);
+    const auto saved = load_settings({}, true);
+    ASSERT_TRUE(saved.magnitude);
+    EXPECT_EQ(saved.magnitude->gaia_g(), -2);
+    EXPECT_EQ(saved.quantity, 4096);
+
+    Overrides overrides;
+    overrides.magnitude = "+3.25e0";
+    overrides.quantity = "64";
+    const auto effective = load_settings(overrides, true);
+    ASSERT_TRUE(effective.magnitude);
+    EXPECT_EQ(effective.magnitude->gaia_g(), 3.25);
+    EXPECT_EQ(effective.quantity, 64);
+    EXPECT_EQ(read(config()), text);
+}
+
+TEST_F(LaunchTest, MagnitudeWithoutSavedQuantityUsesDefaultOrCliCap)
+{
+    auto text = valid_config();
+    text.replace(text.find("quantity = 4096"), 15, "magnitude = -0.75");
+    write(config(), text);
+    const auto saved = load_settings({}, true);
+    ASSERT_TRUE(saved.magnitude);
+    EXPECT_EQ(saved.magnitude->gaia_g(), -0.75);
+    EXPECT_EQ(saved.quantity, 128000);
+
+    Overrides overrides;
+    overrides.quantity = "64";
+    EXPECT_EQ(load_settings(overrides, true).quantity, 64);
+    EXPECT_EQ(read(config()), text);
+}
+
+TEST_F(LaunchTest, RejectsInvalidMagnitudeUnlessTomlValueIsOverridden)
+{
+    Overrides overrides;
+    overrides.magnitude = "-0.5";
+    for (const auto* setting : {"nan", "-inf", "true", "'3.0'", "[1]"})
+    {
+        auto text = valid_config();
+        text.insert(text.find("[logging]"),
+                    std::string{"magnitude = "} + setting + '\n');
+        write(config(), text);
+        EXPECT_THROW((void)load_settings({}, true), std::runtime_error)
+            << setting;
+        const auto effective = load_settings(overrides, true);
+        ASSERT_TRUE(effective.magnitude);
+        EXPECT_EQ(effective.magnitude->gaia_g(), -0.5);
+    }
+    write(config(), valid_config());
+    for (const auto* value :
+         {"", "+", "+-1", "3x", "nan", "-inf", "1e999", " 3"})
+    {
+        overrides.magnitude = value;
+        EXPECT_THROW((void)load_settings(overrides, true), std::runtime_error)
+            << value;
+    }
 }

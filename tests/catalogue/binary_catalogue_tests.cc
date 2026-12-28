@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -7,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
 #include <limits>
 #include <mystarceiling/catalogue/binary_catalogue.hh>
 #include <mystarceiling/catalogue/catalogue_star.hh>
@@ -19,6 +21,7 @@
 #include <mystarceiling/core/coordinates/right_ascension.hh>
 #include <mystarceiling/core/maths/angle.hh>
 #include <mystarceiling/core/time/reference_epoch.hh>
+#include <optional>
 #include <random>
 #include <string>
 #include <system_error>
@@ -27,6 +30,8 @@
 using msc::catalogue::BinaryCatalogueErrorCode;
 using msc::catalogue::CatalogueStar;
 using msc::catalogue::read_binary_catalogue;
+using msc::catalogue::read_catalogue_selection;
+using msc::catalogue::SelectionStop;
 using msc::catalogue::write_binary_catalogue;
 using msc::core::astronomy::ApparentMagnitude;
 using msc::core::astronomy::LinearRgb8;
@@ -205,6 +210,23 @@ namespace
                                         *ApparentMagnitude::try_from_gaia_g(
                                             static_cast<double>(66 - index)),
                                         star.colour()});
+            }
+            ASSERT_TRUE(write_binary_catalogue(filename, stars));
+        }
+
+        void write_sorted_stars()
+        {
+            for (std::size_t index = 0; index < stars.size(); ++index)
+            {
+                auto& entry = stars[index];
+                const auto& base = entry.star();
+                const auto magnitude = ApparentMagnitude::try_from_gaia_g(
+                    static_cast<double>(index / 2) - 4.0);
+                entry =
+                    CatalogueStar{entry.source_id(), entry.source_catalogue(),
+                                  Star{base.reference_epoch(), base.direction(),
+                                       base.proper_motion(), base.parallax(),
+                                       *magnitude, base.colour()}};
             }
             ASSERT_TRUE(write_binary_catalogue(filename, stars));
         }
@@ -480,4 +502,79 @@ TEST_F(BoundedBinaryCatalogueTest, RejectsNonJ2016BeforeOpeningOutput)
     ASSERT_EQ(loaded->size(), stars.size());
     for (std::size_t index = 0; index < loaded->size(); ++index)
         expect_same_record((*loaded)[index], stars[index]);
+}
+
+TEST_F(BoundedBinaryCatalogueTest, MagnitudeSelectionMatchesSortedReference)
+{
+    ASSERT_NO_FATAL_FAILURE(write_sorted_stars());
+    struct Case
+    {
+        double limit;
+        std::size_t cap;
+        SelectionStop stop;
+    };
+    for (const auto& sample : {Case{-5, 64, SelectionStop::MagnitudeBoundary},
+                               Case{-4, 64, SelectionStop::MagnitudeBoundary},
+                               Case{0, 100, SelectionStop::MagnitudeBoundary},
+                               Case{27, 64, SelectionStop::QuantityCap},
+                               Case{28, 65, SelectionStop::QuantityCap},
+                               Case{28, 66, SelectionStop::FileEnd},
+                               Case{28, 128000, SelectionStop::FileEnd}})
+    {
+        SCOPED_TRACE(sample.limit);
+        SCOPED_TRACE(sample.cap);
+        std::vector<CatalogueStar> expected;
+        std::ranges::copy_if(
+            stars, std::back_inserter(expected),
+            [limit = sample.limit](const CatalogueStar& star)
+            { return star.star().magnitude().gaia_g() <= limit; });
+        if (expected.size() > sample.cap)
+            expected.erase(expected.begin() +
+                               static_cast<std::ptrdiff_t>(sample.cap),
+                           expected.end());
+        const auto loaded = read_catalogue_selection(
+            filename, sample.cap,
+            ApparentMagnitude::try_from_gaia_g(sample.limit).value());
+        ASSERT_TRUE(loaded);
+        EXPECT_EQ(loaded->stop, sample.stop);
+        ASSERT_EQ(loaded->stars.size(), expected.size());
+        for (std::size_t index = 0; index < expected.size(); ++index)
+            expect_same_record(loaded->stars[index], expected[index]);
+    }
+}
+
+TEST_F(BoundedBinaryCatalogueTest, MagnitudeValidatesCutoffButSkipsUnusedRows)
+{
+    ASSERT_NO_FATAL_FAILURE(write_sorted_stars());
+    const auto limit = ApparentMagnitude::try_from_gaia_g(-4).value();
+    replace_byte(32 + 3 * 68 + 67, 2);
+    const auto loaded = read_catalogue_selection(filename, 64, limit);
+    ASSERT_TRUE(loaded);
+    EXPECT_EQ(loaded->stars.size(), 2);
+    EXPECT_EQ(loaded->stop, SelectionStop::MagnitudeBoundary);
+
+    replace_byte(32 + 2 * 68 + 67, 2);
+    const auto invalid = read_catalogue_selection(filename, 64, limit);
+    ASSERT_FALSE(invalid);
+    EXPECT_EQ(invalid.error().code, BinaryCatalogueErrorCode::InvalidRecord);
+
+    std::filesystem::resize_file(filename, 32 + 66 * 68 - 1);
+    const auto truncated = read_catalogue_selection(filename, 64, limit);
+    ASSERT_FALSE(truncated);
+    EXPECT_EQ(truncated.error().code,
+              BinaryCatalogueErrorCode::InvalidFileSize);
+}
+
+TEST_F(BoundedBinaryCatalogueTest, MagnitudeRequiresMinimumCapOnEmptyFile)
+{
+    ASSERT_TRUE(write_binary_catalogue(filename, {}));
+    const auto limit = ApparentMagnitude::try_from_gaia_g(0).value();
+    const auto invalid = read_catalogue_selection(filename, 63, limit);
+    ASSERT_FALSE(invalid);
+    EXPECT_EQ(invalid.error().code, BinaryCatalogueErrorCode::InvalidQuantity);
+
+    const auto loaded = read_catalogue_selection(filename, 64, limit);
+    ASSERT_TRUE(loaded);
+    EXPECT_TRUE(loaded->stars.empty());
+    EXPECT_EQ(loaded->stop, SelectionStop::FileEnd);
 }

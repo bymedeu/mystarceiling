@@ -8,10 +8,14 @@ add_executable(mystarceiling_tests
             catalogue/stellar_colour_tests.cc
             catalogue/hipparcos_csv_tests.cc
             catalogue/select_brightest_tests.cc
-            cli/m1_scene_tests.cc
+            cli/view_scene_tests.cc
             cli/catalogue_commands_tests.cc
             cli/config_tests.cc
+            cli/benchmark_config_defaults_tests.cc
             cli/launch_tests.cc
+            cli/location_tests.cc
+            cli/view_time_tests.cc
+            cli/view_output_tests.cc
             cli/logging_tests.cc
             core/appearance/scintillation_tests.cc
             core/astronomy/stellar_measurements_tests.cc
@@ -28,24 +32,27 @@ add_executable(mystarceiling_tests
             core/projection/zenith_perspective_tests.cc
             core/time/earth_rotation_tests.cc
             core/time/julian_date_tests.cc
+            core/time/playback_clock_tests.cc
             integration/catalogue_to_screen_tests.cc
 )
 target_link_libraries(mystarceiling_tests
-    PRIVATE mystarceiling_launch mystarceiling_m1 mystarceiling_core mystarceiling_catalogue GTest::gtest_main ZLIB::ZLIB)
-if(NOT MSC_ENABLE_SANITIZERS)
-    set_target_properties(mystarceiling_tests PROPERTIES
-            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
-endif()
-
+    PRIVATE mystarceiling_launch mystarceiling_view_scene mystarceiling_core mystarceiling_catalogue GTest::gtest_main ZLIB::ZLIB)
 include(GoogleTest)
 gtest_discover_tests(mystarceiling_tests)
+
+if(MSC_ENABLE_BENCHMARKS)
+    add_subdirectory(bench)
+endif()
 
 option(MSC_ENABLE_OPENGL_TESTS "Enable developer headless OpenGL regression tests" OFF)
 if(MSC_ENABLE_OPENGL_TESTS)
     add_executable(mystarceiling_opengl_tests
         render/opengl_test_context.cc
         render/opengl_star_light_tests.cc
-        render/opengl_pixels_tests.cc)
+        render/opengl_pixels_tests.cc
+        render/opengl_flat_profile_tests.cc
+        render/opengl_playback_tests.cc
+        render/appearance_trial_camera_tests.cc)
     target_include_directories(mystarceiling_opengl_tests
         PRIVATE ${PROJECT_SOURCE_DIR}/src/render)
     target_compile_definitions(mystarceiling_opengl_tests PRIVATE GLFW_INCLUDE_NONE)

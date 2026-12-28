@@ -1,42 +1,31 @@
-#include "cli/m1_scene.hh"
+#include "cli/scene_stars.hh"
 
-#include <cstdint>
 #include <mystarceiling/catalogue/catalogue_star.hh>
 #include <mystarceiling/core/appearance/scintillation.hh>
 #include <mystarceiling/core/astronomy/star.hh>
 #include <mystarceiling/core/coordinates/icrs_to_enu.hh>
-#include <mystarceiling/core/coordinates/latitude.hh>
-#include <mystarceiling/core/coordinates/longitude.hh>
 #include <mystarceiling/core/coordinates/observer_location.hh>
 #include <mystarceiling/core/maths/angle.hh>
-#include <mystarceiling/core/time/earth_rotation.hh>
-#include <mystarceiling/core/time/julian_date.hh>
+#include <mystarceiling/render/appearance_trial.hh>
+
+#include <cstdint>
 #include <span>
+#include <vector>
 
 namespace msc::cli
 {
-    using catalogue::CatalogueStar;
-    using core::coordinates::icrs_to_enu;
-    using core::coordinates::Latitude;
-    using core::coordinates::Longitude;
-    using core::coordinates::ObserverLocation;
-    using core::maths::Angle;
-    using core::time::earth_rotation_angle;
-    using core::time::JulianDate;
-
-    M1Scene make_m1_scene(std::span<const CatalogueStar> stars)
+    std::vector<render::TrialStar>
+    prepare_stars(std::span<const catalogue::CatalogueStar> stars,
+                  const core::coordinates::ObserverLocation& observer,
+                  core::maths::Angle rotation, HorizonSelection selection)
     {
-        const ObserverLocation observer{
-            *Latitude::try_from(Angle::from_degrees(43.6045)),
-            *Longitude::try_from(Angle::from_degrees(1.4440))};
-        const auto rotation = earth_rotation_angle(JulianDate{2457388.5, 0.0});
-        M1Scene scene;
-        scene.stars.reserve(stars.size());
+        std::vector<render::TrialStar> result;
+        result.reserve(stars.size());
         for (const auto& entry : stars)
         {
             const auto& star = entry.star();
             const auto enu = icrs_to_enu(star.direction(), observer, rotation);
-            if (enu.z() <= 0)
+            if (selection == HorizonSelection::AboveHorizon && enu.z() <= 0)
                 continue;
             const auto id = entry.source_id();
             const auto catalogue =
@@ -45,9 +34,18 @@ namespace msc::cli
                 static_cast<std::uint32_t>(id),
                 static_cast<std::uint32_t>(id >> 32) ^
                     (0x9e3779b9U * catalogue)};
-            scene.stars.push_back(
+            result.push_back(
                 {enu, star.magnitude().gaia_g(), star.colour(), key});
         }
-        return scene;
+        return result;
+    }
+
+    std::vector<render::TrialStar> prepare_above_horizon_stars(
+        std::span<const catalogue::CatalogueStar> stars,
+        const core::coordinates::ObserverLocation& observer,
+        core::maths::Angle rotation)
+    {
+        return prepare_stars(stars, observer, rotation,
+                             HorizonSelection::AboveHorizon);
     }
 } // namespace msc::cli

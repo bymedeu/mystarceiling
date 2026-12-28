@@ -3,12 +3,19 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <expected>
+#include <functional>
 #include <mystarceiling/core/appearance/scintillation.hh>
 #include <mystarceiling/core/astronomy/linear_rgb8.hh>
+#include <mystarceiling/core/coordinates/latitude.hh>
+#include <mystarceiling/core/maths/angle.hh>
 #include <mystarceiling/core/maths/vector3.hh>
+#include <mystarceiling/core/time/playback_clock.hh>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace msc::render
 {
@@ -19,6 +26,44 @@ namespace msc::render
         core::astronomy::LinearRgb8 colour;
         core::appearance::AnimationKey animation_key;
     };
+
+    struct PlaybackKeys
+    {
+        char pause{'K'}, slower{'J'}, faster{'L'}, reverse{'I'}, picture{' '},
+            close{0x1b}, up{'W'}, left{'A'}, down{'S'}, right{'D'},
+            zoom_out{'Q'}, zoom_in{'E'};
+    };
+
+    struct PlaybackView
+    {
+        core::time::PlaybackInstant initial, first, last;
+        core::time::PlaybackSettings settings;
+        PlaybackKeys keys;
+        core::coordinates::Latitude latitude =
+            *core::coordinates::Latitude::try_from(
+                core::maths::Angle::from_radian(0));
+    };
+
+    struct PlaybackStatus
+    {
+        core::time::PlaybackInstant displayed{};
+        bool paused{};
+        double speed{100};
+        bool reverse{};
+        bool picture{};
+        double azimuth{}, elevation{90}, fov{90};
+    };
+
+    struct PlaybackControl
+    {
+        char key{};
+        std::string_view action{};
+    };
+
+    // Called after a frame is swapped or an applied key press is handled.
+    // Frame updates have an empty control.
+    using PlaybackObserver = std::function<void(
+        PlaybackStatus, const PlaybackControl&, core::time::PlaybackTimePoint)>;
 
     struct TrialSettings
     {
@@ -66,4 +111,9 @@ namespace msc::render
     }
     [[nodiscard]] std::expected<void, std::string>
         show_appearance_trial(std::span<const TrialStar>, TrialSettings);
+    // Include all sources in the local ENU frame at PlaybackView::initial.
+    // The renderer takes ownership and releases this storage after upload.
+    [[nodiscard]] std::expected<void, std::string>
+    show_appearance_trial(std::vector<TrialStar>, TrialSettings,
+                          const PlaybackView&, PlaybackObserver = {});
 } // namespace msc::render

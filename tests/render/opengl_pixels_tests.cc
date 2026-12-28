@@ -1,11 +1,12 @@
 #include "opengl_test_context.hh"
 
+#include "appearance_trial_benchmark.hh"
 #include "appearance_trial_private.hh"
 
 #include <glad/gl.h>
+#include <gtest/gtest-spi.h>
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -20,6 +21,7 @@ using msc::render::test::OpenGlContext;
 namespace trial = msc::render::trial;
 using msc::render::test::display_pixel;
 using msc::render::test::DisplayPixel;
+using msc::render::test::expect_display_transfer;
 using msc::render::test::Pixels;
 using msc::render::test::SourcePixel;
 
@@ -27,40 +29,35 @@ namespace
 {
     using msc::core::astronomy::LinearRgb8;
 
-    double encode_srgb(double linear)
+    double rgb_ratio_error_bound(double expected)
     {
-        return linear <= 0.0031308
-            ? 12.92 * linear
-            : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055;
-    }
-
-    void expect_display_transfer(const SourcePixel& source,
-                                 const DisplayPixel& display)
-    {
-        // Documented viewer transfer: L/(1+max(R,G,B)), then the standard
-        // piecewise sRGB OETF. The source attachment is linear RGBA32F.
-        const auto denominator = 1.0 + *std::ranges::max_element(source);
-        for (std::size_t channel = 0; channel < source.size(); ++channel)
-        {
-            SCOPED_TRACE(testing::Message() << "channel=" << channel);
-            const auto expected =
-                255 * encode_srgb(source[channel] / denominator);
-            // At least 8-bit colour: allow one LSB for framebuffer rounding
-            // /dither plus one for float transfer and readback rounding.
-            // This is a transfer check, not a cross-driver image hash.
-            EXPECT_NEAR(display[channel], expected, 2.0);
-        }
-        EXPECT_EQ(display[3], 255);
+        // At saturation=1 and unit twinkle, RGB8 normalization and the
+        // brightness, flux and fragment-profile products give four roundings
+        // per channel. Flat colour has no interpolation arithmetic. Common
+        // scalar values cancel, including native pow/profile approximation.
+        constexpr auto epsilon = std::numeric_limits<float>::epsilon();
+        constexpr auto delta = 4 * epsilon / (1 - 4 * epsilon);
+        constexpr auto channel_error = 2 * delta / (1 - delta);
+        // Both the measured and byte-reference ratios use double division.
+        constexpr auto double_epsilon = std::numeric_limits<double>::epsilon();
+        constexpr auto division_error =
+            2 * double_epsilon / (1 - double_epsilon);
+        return std::abs(expected) *
+            (channel_error + division_error + channel_error * division_error);
     }
 
     void expect_rgb_proportions(const SourcePixel& source, LinearRgb8 colour)
     {
         ASSERT_GT(source[0], 0.0F);
+        ASSERT_GT(colour.red, 0);
         const std::array channels{colour.red, colour.green, colour.blue};
         for (std::size_t channel = 0; channel < source.size(); ++channel)
-            EXPECT_NEAR(source[channel] / source[0],
-                        double(channels[channel]) / colour.red, 2e-6)
+        {
+            const auto expected = double(channels[channel]) / colour.red;
+            EXPECT_NEAR(double(source[channel]) / source[0], expected,
+                        rgb_ratio_error_bound(expected))
                 << "linear RGB8 channel=" << channel;
+        }
     }
 
     double luminance(const SourcePixel& light)
@@ -156,6 +153,15 @@ namespace
     }
 } // namespace
 
+TEST(OpenGlRegression, RgbProportionsRejectOneByteColourCorruption)
+{
+    ASSERT_NO_FATAL_FAILURE(expect_rgb_proportions((SourcePixel{8, 32, 255}),
+                                                   (LinearRgb8{8, 32, 255})));
+    EXPECT_NONFATAL_FAILURE(expect_rgb_proportions((SourcePixel{8, 32, 254}),
+                                                   (LinearRgb8{8, 32, 255})),
+                            "linear RGB8 channel=2");
+}
+
 TEST(OpenGlRegression, FloatLightAddsBeforeOneToneMapAndSrgbEncoding)
 {
     OpenGlContext context;
@@ -200,18 +206,22 @@ TEST(OpenGlRegression, ThirtyHzAnimationFreezesAndResumesThroughSpaceControl)
         TrialStar{{0, 0, 1}, 1, {255, 180, 96}, {81, 9}},
         TrialStar{{0.6, 0, 0.8}, 2, {96, 180, 255}, {1, 0x80000000U}},
         TrialStar{{-0.48, 0.36, 0.8}, 3, {255, 255, 255}, {1234, 1}}};
-    ASSERT_NO_FATAL_FAILURE(context.initialize_scene(stars));
-    ASSERT_NO_FATAL_FAILURE(context.draw());
-    const auto initial = context.pixels();
-    // Deterministic 30 Hz increments; no sleep or performance measurement.
-    for (int frame = 0; frame < 6; ++frame)
+    for (const int rays : {4, 12, 24})
     {
-        context.state.clock.advance(1.0 / 30);
+        context.state.settings.ray_count = rays;
+        ASSERT_NO_FATAL_FAILURE(context.initialize_scene(stars));
         ASSERT_NO_FATAL_FAILURE(context.draw());
+        const auto initial = context.pixels();
+        // Deterministic 30 Hz increments; no sleep or performance measurement.
+        for (int frame = 0; frame < 6; ++frame)
+        {
+            context.state.clock.advance(1.0 / 30);
+            ASSERT_NO_FATAL_FAILURE(context.draw());
+        }
+        const auto animated = context.pixels();
+        EXPECT_NE(initial, animated);
+        ASSERT_NO_FATAL_FAILURE(expect_freeze_and_resume(context, animated));
     }
-    const auto animated = context.pixels();
-    EXPECT_NE(initial, animated);
-    ASSERT_NO_FATAL_FAILURE(expect_freeze_and_resume(context, animated));
 }
 
 TEST(OpenGlRegression, ResizeReallocatesFloatAttachmentAndBoundsOutputViewport)
@@ -248,19 +258,36 @@ TEST(OpenGlRegression, MagnitudeCutoffRetainsOffscreenEdgeLight)
     const auto available = context.open();
     if (!available)
         GTEST_SKIP() << available.error();
-    context.state.settings.twinkle.strength = 0;
-    // Centre lies beyond the right edge; part of its light profile remains in
-    // view.
-    constexpr double ratio = 1.04;
-    const auto up = 1 / std::sqrt(1 + ratio * ratio);
-    TrialStar star{{ratio * up, 0, up}, 6, {255, 255, 255}, {81, 9}};
-    ASSERT_NO_FATAL_FAILURE(context.initialize_scene(std::array{star}));
-    ASSERT_NO_FATAL_FAILURE(context.draw());
-    EXPECT_GT(context.source_pixel(63, 32)[0], 0.0F);
-    star.magnitude = 6.125;
-    ASSERT_NO_FATAL_FAILURE(context.initialize_scene(std::array{star}));
-    ASSERT_NO_FATAL_FAILURE(context.draw());
-    EXPECT_EQ(context.source_pixel(63, 32), (SourcePixel{0, 0, 0}));
+    for (const auto variant : {trial::BenchmarkShader::production,
+                               trial::BenchmarkShader::twinkle_identity})
+    {
+        context.state.settings.twinkle.strength =
+            variant == trial::BenchmarkShader::production ? 0 : .12;
+        const auto source = trial::benchmark_vertex_source(variant);
+        // Centre lies beyond the right edge; its expanded quad still
+        // contributes.
+        constexpr double ratio = 1.04;
+        const auto up = 1 / std::sqrt(1 + ratio * ratio);
+        TrialStar star{{ratio * up, 0, up}, 6, {255, 255, 255}, {81, 9}};
+        ASSERT_NO_FATAL_FAILURE(
+            context.initialize_scene(std::array{star}, source.c_str()));
+        ASSERT_NO_FATAL_FAILURE(context.draw());
+        EXPECT_GT(context.source_pixel(63, 32)[0], 0.0F);
+        expect_display_transfer(context.source_pixel(63, 32),
+                                display_pixel(63, 32));
+        star.magnitude = 6.125;
+        ASSERT_NO_FATAL_FAILURE(
+            context.initialize_scene(std::array{star}, source.c_str()));
+        ASSERT_NO_FATAL_FAILURE(context.draw());
+        EXPECT_EQ(context.source_pixel(63, 32), (SourcePixel{0, 0, 0}));
+        EXPECT_EQ(display_pixel(63, 32), (DisplayPixel{0, 0, 0, 255}));
+        star = {{0, 0, -1}, -3, {255, 255, 255}, {78, 90}};
+        ASSERT_NO_FATAL_FAILURE(
+            context.initialize_scene(std::array{star}, source.c_str()));
+        ASSERT_NO_FATAL_FAILURE(context.draw());
+        EXPECT_EQ(context.source_pixel(32, 32), (SourcePixel{0, 0, 0}));
+        EXPECT_EQ(display_pixel(32, 32), (DisplayPixel{0, 0, 0, 255}));
+    }
 }
 
 TEST(OpenGlRegression, FaintColourFadesWithoutChangingLinearLuminance)

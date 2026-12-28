@@ -28,6 +28,11 @@ namespace msc::render::test
 
         [[nodiscard]] std::expected<void, std::string> open();
         void initialize_scene(std::span<const TrialStar> stars);
+        void initialize_scene(std::span<const TrialStar> stars,
+                              const char* vertex_source);
+        void initialize_scene(std::span<const TrialStar> stars,
+                              const char* vertex_source,
+                              const char* fragment_source);
         void draw();
         void toggle_picture();
         [[nodiscard]] Pixels pixels() const;
@@ -35,4 +40,8 @@ namespace msc::render::test
     };
 
     [[nodiscard]] DisplayPixel display_pixel(int x, int y);
+    [[nodiscard]] std::array<double, 3> reference_light(const TrialStar&,
+                                                        const trial::State&,
+                                                        bool neutral = false);
+    void expect_display_transfer(const SourcePixel&, const DisplayPixel&);
 } // namespace msc::render::test

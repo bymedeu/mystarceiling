@@ -70,7 +70,8 @@ namespace msc::cli::test
             return "[catalogue]\npath = 'catalogue.bin'\ncapacity = 4096\n"
                    "[sources]\ngaia = 'gaia.csv.gz'\nhipparcos = "
                    "'hipparcos.csv.gz'\n"
-                   "[view]\nquantity = 4096\n"
+                   "[view]\nquantity = 4096\nlocation = '43.6045, 1.4440'\n"
+                   "time = '2016-01-01T00:00:00Z'\n"
                    "[logging]\nfile = ''\nlevel = 'warning'\n";
         }
 

@@ -1,19 +1,17 @@
 #include <GLFW/glfw3.h>
 #include <expected>
 #include <glad/gl.h>
-#include <mystarceiling/core/appearance/scintillation.hh>
-#include <mystarceiling/core/astronomy/linear_rgb8.hh>
 #include <mystarceiling/render/appearance_trial.hh>
+#include <ranges>
 #include <span>
 #include <string>
+#include "appearance_trial_instances.hh"
 #include "appearance_trial_private.hh"
 #include "appearance_trial_shaders.hh"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
-#include <iterator>
 #include <limits>
 #include <vector>
 
@@ -21,14 +19,6 @@ namespace msc::render::trial
 {
     namespace
     {
-        struct Instance
-        {
-            std::array<float, 3> enu{};
-            float magnitude{};
-            core::astronomy::LinearRgb8 colour;
-            core::appearance::AnimationKey key;
-        };
-
         GLuint shader(GLenum type, const char* source, std::string& error)
         {
             const auto result = glCreateShader(type);
@@ -46,34 +36,6 @@ namespace msc::render::trial
             return 0;
         }
 
-        bool valid_star(const TrialStar& star)
-        {
-            const std::array xyz{star.enu.x(), star.enu.y(), star.enu.z()};
-            return std::isfinite(star.magnitude) &&
-                std::ranges::all_of(
-                       xyz, [](double v)
-                       { return std::isfinite(v) && std::abs(v) <= 1.00001; });
-        }
-
-        std::vector<Instance> instances(std::span<const TrialStar> stars)
-        {
-            std::vector<Instance> result;
-            result.reserve(stars.size());
-            std::ranges::transform(stars, std::back_inserter(result),
-                                   [](const TrialStar& star)
-                                   {
-                                       return Instance{
-                                           {static_cast<float>(star.enu.x()),
-                                            static_cast<float>(star.enu.y()),
-                                            static_cast<float>(star.enu.z())},
-                                           static_cast<float>(std::clamp(
-                                               star.magnitude, -30.0, 31.0)),
-                                           star.colour,
-                                           star.animation_key};
-                                   });
-            return result;
-        }
-
         void attribute(GLuint index, GLint size, GLenum type,
                        std::size_t offset)
         {
@@ -84,28 +46,59 @@ namespace msc::render::trial
             glVertexAttribDivisor(index, 1);
         }
 
-        void upload(Resources& resources, std::span<const TrialStar> stars)
+        std::vector<float> block_magnitudes(std::span<const Instance> data)
         {
-            const auto data = instances(stars);
-            glGenVertexArrays(1, &resources.vao);
-            glGenBuffers(1, &resources.buffer);
-            glBindVertexArray(resources.vao);
-            glBindBuffer(GL_ARRAY_BUFFER, resources.buffer);
-            glBufferData(
-                GL_ARRAY_BUFFER,
-                static_cast<GLsizeiptr>(data.size() * sizeof(Instance)),
-                data.data(), GL_STATIC_DRAW);
-            attribute(0, 3, GL_FLOAT, offsetof(Instance, enu));
-            attribute(1, 1, GL_FLOAT, offsetof(Instance, magnitude));
-            attribute(2, 3, GL_UNSIGNED_BYTE, offsetof(Instance, colour));
-            glVertexAttribIPointer(
-                3, 2, GL_UNSIGNED_INT, sizeof(Instance),
-                reinterpret_cast<const void*>(offsetof(Instance, key)));
-            glEnableVertexAttribArray(3);
-            glVertexAttribDivisor(3, 1);
-            resources.count = static_cast<GLsizei>(stars.size());
+            std::vector<float> first;
+            first.reserve(data.size() / magnitude_block_size +
+                          (data.size() % magnitude_block_size != 0));
+            auto previous = -std::numeric_limits<float>::infinity();
+            for (std::size_t i = 0; i < data.size(); ++i)
+            {
+                const auto magnitude = data[i].magnitude;
+                if (!std::isfinite(magnitude) || magnitude < previous)
+                    return {};
+                if (i % magnitude_block_size == 0)
+                    first.push_back(magnitude);
+                previous = magnitude;
+            }
+            return first;
+        }
+
+        void upload(Resources& resources, std::span<const TrialStar> stars,
+                    bool playback)
+        {
+            const auto data = pack_instances(stars);
+            resources.packed_host_capacity = data.capacity();
+            if (playback)
+                resources.playback_block_magnitudes = block_magnitudes(data);
+            upload_instances(resources, data);
         }
     } // namespace
+
+    void upload_instances(Resources& resources, std::span<const Instance> data)
+    {
+        glGenVertexArrays(1, &resources.vao);
+        glGenBuffers(1, &resources.buffer);
+        glBindVertexArray(resources.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, resources.buffer);
+        glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(data.size() * sizeof(Instance)),
+                     data.data(), GL_STATIC_DRAW);
+        attribute(0, 3, GL_FLOAT, offsetof(Instance, enu));
+        attribute(1, 1, GL_FLOAT, offsetof(Instance, magnitude));
+        attribute(2, 3, GL_UNSIGNED_BYTE, offsetof(Instance, colour));
+        glVertexAttribIPointer(
+            3, 2, GL_UNSIGNED_INT, sizeof(Instance),
+            reinterpret_cast<const void*>(offsetof(Instance, key)));
+        glEnableVertexAttribArray(3);
+        glVertexAttribDivisor(3, 1);
+        resources.count = static_cast<GLsizei>(data.size());
+    }
+
+    std::size_t instance_stride()
+    {
+        return sizeof(Instance);
+    }
 
     Window::~Window()
     {
@@ -156,6 +149,33 @@ namespace msc::render::trial
             return 0;
         }
 
+        std::expected<void, std::string> initialize_resources(
+            Resources& resources, std::span<const TrialStar> stars,
+            const TrialSettings& settings, const char* vertex_source,
+            const char* fragment_source, bool playback)
+        {
+            if (stars.size() > static_cast<std::size_t>(
+                                   std::numeric_limits<GLsizei>::max()) ||
+                !valid_stars(stars))
+                return std::unexpected{"Invalid MSC viewer stars"};
+            std::string error;
+            resources.stars =
+                compile_program(vertex_source, fragment_source, error);
+            if (resources.stars == 0)
+                return std::unexpected{"Star shader failure: " + error};
+            resources.display =
+                compile_program(display_vertex, display_fragment, error);
+            if (resources.display == 0)
+                return std::unexpected{"Display shader failure: " + error};
+            upload(resources, stars, playback);
+            initialize_rays(resources.stars, settings);
+            glGenFramebuffers(1, &resources.framebuffer);
+            glGenTextures(1, &resources.texture);
+            glDisable(GL_FRAMEBUFFER_SRGB);
+            if (glGetError() != GL_NO_ERROR)
+                return std::unexpected{"OpenGL MSC viewer allocation failed"};
+            return {};
+        }
     } // namespace
 
     std::expected<void, std::string> initialize(Window& window,
@@ -179,29 +199,53 @@ namespace msc::render::trial
     }
 
     std::expected<void, std::string>
+    initialize_playback(Resources& resources, std::span<const TrialStar> stars,
+                        const TrialSettings& settings)
+    {
+        const auto vertex = playback_star_vertex();
+        if (auto result =
+                initialize_resources(resources, stars, settings, vertex.c_str(),
+                                     star_fragment, true);
+            !result)
+            return result;
+        resources.sky_rotation =
+            glGetUniformLocation(resources.stars, "sky_rotation");
+        resources.camera_frame =
+            glGetUniformLocation(resources.stars, "camera_frame");
+        resources.camera_lens =
+            glGetUniformLocation(resources.stars, "camera_lens");
+        if (resources.sky_rotation < 0 || resources.camera_frame < 0 ||
+            resources.camera_lens < 0)
+            return std::unexpected{"Missing MSC playback pose uniform"};
+        resources.faintest = stars.empty()
+            ? settings.limiting_magnitude
+            : std::ranges::max(stars |
+                               std::views::transform(&TrialStar::magnitude));
+        return {};
+    }
+
+    std::expected<void, std::string>
     initialize(Resources& resources, std::span<const TrialStar> stars,
                const TrialSettings& settings)
     {
-        if (stars.size() >
-                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
-            !std::ranges::all_of(stars, valid_star))
-            return std::unexpected{"Invalid MSC viewer stars"};
-        std::string error;
-        resources.stars = compile_program(star_vertex, star_fragment, error);
-        if (resources.stars == 0)
-            return std::unexpected{"Star shader failure: " + error};
-        resources.display =
-            compile_program(display_vertex, display_fragment, error);
-        if (resources.display == 0)
-            return std::unexpected{"Display shader failure: " + error};
-        upload(resources, stars);
-        initialize_rays(resources.stars, settings);
-        glGenFramebuffers(1, &resources.framebuffer);
-        glGenTextures(1, &resources.texture);
-        glDisable(GL_FRAMEBUFFER_SRGB);
-        if (glGetError() != GL_NO_ERROR)
-            return std::unexpected{"OpenGL MSC viewer allocation failed"};
-        return {};
+        return initialize(resources, stars, settings, star_vertex);
+    }
+
+    std::expected<void, std::string>
+    initialize(Resources& resources, std::span<const TrialStar> stars,
+               const TrialSettings& settings, const char* vertex_source)
+    {
+        return initialize(resources, stars, settings, vertex_source,
+                          star_fragment);
+    }
+
+    std::expected<void, std::string>
+    initialize(Resources& resources, std::span<const TrialStar> stars,
+               const TrialSettings& settings, const char* vertex_source,
+               const char* fragment_source)
+    {
+        return initialize_resources(resources, stars, settings, vertex_source,
+                                    fragment_source, false);
     }
 
     std::expected<void, std::string> resize(Resources& resources, int width,
