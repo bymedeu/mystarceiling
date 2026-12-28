@@ -20,6 +20,7 @@ technical acceptance criteria and proof links there, without private context.
 | Build, checks, Git/CI | [CONTRIBUTING.md](CONTRIBUTING.md), current workflow |
 | C++ ownership, includes, tests, documentation | Relevant section of [engineering contracts](docs/engineering-contract.md) |
 | Astronomy, time, scene, projection, architecture | Relevant section of [product contracts](docs/product-contract.md) and linked decision |
+| Rendering pipeline and dispatch | [Rendering flow](docs/architecture/rendering-flow.md) and linked source/tests |
 | Benchmarks | Active M3 Project card, relevant [measurement-contract section](docs/milestones/m3-benchmarking.md), source/tests |
 | Catalogue/data preparation | Relevant dataset/decision page in [docs index](docs/README.md) |
 | Current capabilities/usage | [README.md](README.md) |

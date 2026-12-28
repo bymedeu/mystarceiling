@@ -5,6 +5,8 @@ It is plain Markdown for now; Doxygen and MkDocs integration are deferred.
 
 ## Start here
 
+- [Rendering flow](architecture/rendering-flow.md) maps current data, CPU and GPU
+  dispatch and records future selection and lighting insertion points.
 - [Current project state](project-state.md): implementation evidence,
   milestone summaries, and open technical decisions.
 - [Star ceiling and output boundaries](decisions/ceiling-product-output.md):
