@@ -1,0 +1,16 @@
+#pragma once
+namespace msc::bench::identity
+{
+    inline constexpr auto compiler = R"msc(@MSC_ID_COMPILER@)msc";
+    inline constexpr auto build_type = R"msc(@MSC_ID_BUILD_TYPE@)msc";
+    inline constexpr auto flags = R"msc(@MSC_ID_FLAGS@)msc";
+    inline constexpr auto core_options = R"msc(@MSC_ID_CORE_OPTIONS@)msc";
+    inline constexpr auto render_options = R"msc(@MSC_ID_RENDER_OPTIONS@)msc";
+    inline constexpr auto cxx_standard = R"msc(@MSC_ID_CXX_STANDARD@)msc";
+    inline constexpr auto cxx_extensions = R"msc(@MSC_ID_CXX_EXTENSIONS@)msc";
+    inline constexpr auto sanitizers = R"msc(@MSC_ID_SANITIZERS@)msc";
+    inline constexpr auto revision = R"msc(@MSC_ID_REVISION@)msc";
+    inline constexpr auto dirty = R"msc(@MSC_ID_DIRTY@)msc";
+    inline constexpr auto source_sha256 = R"msc(@MSC_ID_SOURCE_SHA@)msc";
+    inline constexpr auto build_sha256 = R"msc(@MSC_ID_BUILD_SHA@)msc";
+}
