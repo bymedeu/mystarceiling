@@ -1,13 +1,13 @@
 # Hipparcos-2 acquisition
 
 ```sh
-/home/amade/.pyenv/versions/3.12.9/bin/python3 /home/amade/projects/portfolio/msc/tools/acquire_hipparcos2.py --root /home/amade/projects/portfolio/msc/data/hipparcos2 --gaia-root /home/amade/projects/portfolio/msc/data/gaia-dr3 --g-limit 1.9425238
+python3 tools/acquire_hipparcos2.py --root data/hipparcos2 --gaia-root data/gaia-dr3 --g-limit 1.9425238
 ```
 
 ## 2026-09-12T19:18:16.016443+00:00
 
 ```sh
-curl --fail --silent --show-error --location --max-time 120 --output /home/amade/projects/portfolio/msc/data/hipparcos2/runs/20260912T191816.016104Z/ReadMe https://cdsarc.cds.unistra.fr/ftp/I/311/ReadMe
+curl --fail --silent --show-error --location --max-time 120 --output data/hipparcos2/runs/20260912T191816.016104Z/ReadMe https://cdsarc.cds.unistra.fr/ftp/I/311/ReadMe
 ```
 Exit code: 0
 
@@ -18,7 +18,7 @@ Exit code: 0
 ## 2026-09-12T19:18:16.242200+00:00
 
 ```sh
-curl --fail --silent --show-error --location --max-time 120 --output /home/amade/projects/portfolio/msc/data/hipparcos2/runs/20260912T191816.016104Z/hip2.dat.gz https://cdsarc.cds.unistra.fr/ftp/I/311/hip2.dat.gz
+curl --fail --silent --show-error --location --max-time 120 --output data/hipparcos2/runs/20260912T191816.016104Z/hip2.dat.gz https://cdsarc.cds.unistra.fr/ftp/I/311/hip2.dat.gz
 ```
 Exit code: 0
 
@@ -29,7 +29,7 @@ Exit code: 0
 ## 2026-09-12T19:18:21.628060+00:00
 
 ```sh
-curl --fail --silent --show-error --location --max-time 120 --output /home/amade/projects/portfolio/msc/data/hipparcos2/runs/20260912T191816.016104Z/match-count.xml --get --data-urlencode REQUEST=doQuery --data-urlencode LANG=ADQL --data-urlencode FORMAT=votable --data-urlencode MAXREC=1000000 --data-urlencode 'QUERY=SELECT COUNT(*) AS match_count FROM gaiadr3.hipparcos2_best_neighbour AS x WHERE x.original_ext_source_id IN (3179,3419,5447,7588,9640,9884,11767,14135,15863,21421,24436,24608,25336,25428,26311,26727,27989,28360,30343,30438,31681,32349,33579,34444,36850,37279,37826,39953,41037,42913,44816,45238,46390,49669,50583,54061,60718,61084,62434,62956,65474,67301,68702,68933,69673,71681,71683,72607,80763,82273,85927,86228,87833,90185,91262,97649,100751,102098,107315,109268,112122,113368,113881)' https://gaia.aip.de/tap/sync
+curl --fail --silent --show-error --location --max-time 120 --output data/hipparcos2/runs/20260912T191816.016104Z/match-count.xml --get --data-urlencode REQUEST=doQuery --data-urlencode LANG=ADQL --data-urlencode FORMAT=votable --data-urlencode MAXREC=1000000 --data-urlencode 'QUERY=SELECT COUNT(*) AS match_count FROM gaiadr3.hipparcos2_best_neighbour AS x WHERE x.original_ext_source_id IN (3179,3419,5447,7588,9640,9884,11767,14135,15863,21421,24436,24608,25336,25428,26311,26727,27989,28360,30343,30438,31681,32349,33579,34444,36850,37279,37826,39953,41037,42913,44816,45238,46390,49669,50583,54061,60718,61084,62434,62956,65474,67301,68702,68933,69673,71681,71683,72607,80763,82273,85927,86228,87833,90185,91262,97649,100751,102098,107315,109268,112122,113368,113881)' https://gaia.aip.de/tap/sync
 ```
 Exit code: 0
 
@@ -40,7 +40,7 @@ Exit code: 0
 ## 2026-09-12T19:18:24.280443+00:00
 
 ```sh
-curl --fail --silent --show-error --location --max-time 120 --output /home/amade/projects/portfolio/msc/data/hipparcos2/runs/20260912T191816.016104Z/matches.xml --get --data-urlencode REQUEST=doQuery --data-urlencode LANG=ADQL --data-urlencode FORMAT=votable --data-urlencode MAXREC=1000000 --data-urlencode 'QUERY=SELECT x.original_ext_source_id, x.angular_distance, x.number_of_neighbours, x.xm_flag, g.source_id, g.ref_epoch, g.ra, g.dec, g.pmra, g.pmdec, g.parallax, g.phot_g_mean_mag, g.bp_rp FROM gaiadr3.hipparcos2_best_neighbour AS x LEFT OUTER JOIN gaiadr3.gaia_source AS g ON x.source_id = g.source_id WHERE x.original_ext_source_id IN (3179,3419,5447,7588,9640,9884,11767,14135,15863,21421,24436,24608,25336,25428,26311,26727,27989,28360,30343,30438,31681,32349,33579,34444,36850,37279,37826,39953,41037,42913,44816,45238,46390,49669,50583,54061,60718,61084,62434,62956,65474,67301,68702,68933,69673,71681,71683,72607,80763,82273,85927,86228,87833,90185,91262,97649,100751,102098,107315,109268,112122,113368,113881) ORDER BY x.original_ext_source_id ASC, g.source_id ASC' https://gaia.aip.de/tap/sync
+curl --fail --silent --show-error --location --max-time 120 --output data/hipparcos2/runs/20260912T191816.016104Z/matches.xml --get --data-urlencode REQUEST=doQuery --data-urlencode LANG=ADQL --data-urlencode FORMAT=votable --data-urlencode MAXREC=1000000 --data-urlencode 'QUERY=SELECT x.original_ext_source_id, x.angular_distance, x.number_of_neighbours, x.xm_flag, g.source_id, g.ref_epoch, g.ra, g.dec, g.pmra, g.pmdec, g.parallax, g.phot_g_mean_mag, g.bp_rp FROM gaiadr3.hipparcos2_best_neighbour AS x LEFT OUTER JOIN gaiadr3.gaia_source AS g ON x.source_id = g.source_id WHERE x.original_ext_source_id IN (3179,3419,5447,7588,9640,9884,11767,14135,15863,21421,24436,24608,25336,25428,26311,26727,27989,28360,30343,30438,31681,32349,33579,34444,36850,37279,37826,39953,41037,42913,44816,45238,46390,49669,50583,54061,60718,61084,62434,62956,65474,67301,68702,68933,69673,71681,71683,72607,80763,82273,85927,86228,87833,90185,91262,97649,100751,102098,107315,109268,112122,113368,113881) ORDER BY x.original_ext_source_id ASC, g.source_id ASC' https://gaia.aip.de/tap/sync
 ```
 Exit code: 0
 
@@ -105,7 +105,7 @@ Exit code: 0
   "crossmatch_table": "gaiadr3.hipparcos2_best_neighbour",
   "gaia_snapshot": {
     "kind": "incomplete_checkpoint",
-    "path": "/home/amade/projects/portfolio/msc/data/gaia-dr3/gaia-dr3.csv.gz.partial",
+    "path": "data/gaia-dr3/gaia-dr3.csv.gz.partial",
     "checkpoint": {
       "max_bytes": 10000000000,
       "rows": 76048576,

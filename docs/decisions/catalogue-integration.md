@@ -1,7 +1,66 @@
 # Catalogue integration and runtime layering
 
-Status: bounded combined M1 runtime integration implemented on 2026-09-13
-under explicit owner approval.
+Status: M2 RGB8 catalogue preparation and coloured viewing implemented on
+2026-10-25 under owner approval. Earlier dated sections below retain historical
+M1/version-2 decisions; this current contract supersedes their storage/epoch rules.
+
+## Bright-source selection repair — 2026-10-28
+
+The owner authorized replacing the observed minimum-G supplementation cutoff
+with an inclusive estimated-G<=6 default. Native bright candidates remain
+available until build time, when published Gaia preferences are resolved against
+the actual selected prefix. Incomplete, nonlocal, out-of-range or unselected
+counterparts cannot establish primary coverage. Explicit published out-of-range
+IDs are omitted from Gaia fill to avoid representing the association twice.
+See the canonical [policy, provenance and limits](../hipparcos2-datasets.md).
+Legacy 13-column supplements still load; new supplements add unsigned
+`gaia_source_id` and `excluded_gaia_source_id` columns (0 means none). Both cannot
+be nonzero on the same row. These are preparation evidence, never binary fields.
+Colour preparation, motion, schema 3, exact capacity, brightness ordering and
+Hipparcos-first priority remain unchanged. No rendering change is included.
+
+## Current prepared catalogue — 2026-10-25
+
+Each source parser prepares complete `Star` baselines with observed linear-sRGB
+colour in three `uint8_t` channels, separate double-precision G-like magnitude,
+and positions propagated to J2016. Gaia BP-RP and Hipparcos B-V have distinct
+temperature conversions; see the [colour model](stellar-colour.md). The fixed
+viewer consumes prepared positions without repeating proper-motion propagation.
+Measured proper-motion components and parallax are retained under the accepted
+M2 approximation, rather than claiming a fully rebased astrometric solution.
+
+Binary version/schema 3 keeps the 32-byte little-endian header and uses 68-byte
+records, independent of C++ padding:
+
+| Record offset | Field | Encoding |
+| ---: | --- | --- |
+| 0 | Native source ID | uint64 |
+| 8 | Position reference epoch | binary64, exactly J2016 |
+| 16, 24 | Right ascension, declination | Two binary64 values, degrees |
+| 32, 40 | Proper motion in RA*cos(dec), declination | Two binary64 values, mas/year |
+| 48 | Parallax | binary64, mas; negative measurements remain valid |
+| 56 | G-like apparent magnitude | binary64 |
+| 64, 65, 66 | Linear sRGB red, green, blue | Three uint8 values, divided by 255 |
+| 67 | Source catalogue | uint8: Gaia=0, Hipparcos=1 |
+
+Writer validation requires J2016 before opening the destination. Readers check
+that epoch and the existing numeric, identity/provenance and file-length
+invariants. Versions 1 and 2 are rejected with a rebuild instruction. Native
+colour indices and the colour-presence flag are no longer binary fields.
+
+Source mapping is explicit: astrometry changes units/epoch as needed; Gaia G or
+prepared Hipparcos `estimated_g` supplies magnitude; Gaia BP-RP or Hipparcos B-V
+supplies RGB. Hipparcos Hp and B-V/V-I already contribute to upstream G estimation.
+The original indices and `g_estimation_method`/`resolution_reason` remain in the
+source CSVs, available for rebuilding, rather than in the runtime record.
+Malformed/incomplete rows and failed position preparation are skipped and counted
+in the existing aggregate warning. No fake default colour fills a missing input.
+
+Hipparcos-first membership, brightness ordering, capacity/prefix semantics and
+safe temporary-file publication are unchanged. A real-data 4096-record build
+retained all 62 supplement stars and 4034 Gaia stars, with exact source magnitude
+values, complete RGB, J2016 positions, sorted order and a 278560-byte output.
+This does not redo cross-matching or scan the full Gaia archive.
 
 ## Approved boundary
 
@@ -50,6 +109,42 @@ reference epochs, magnitude bands, colour indices, schemas, provenance, and
 acquisition checkpoints differ. Carrying two catalogues into astronomy and
 rendering is also rejected because it duplicates sorting, culling, transformation,
 drawing, and benchmark paths.
+
+## Baseline regeneration — 2026-10-24
+
+The existing pipeline was rerun through a temporary C++ driver linked against the
+rebuilt libraries: `load_gaia_csv_gzip(..., 4096)` stopped after 4096 accepted
+records from `data/gaia-dr3/gaia-dr3.csv.gz`; the existing Hipparcos loader read
+`data/hipparcos2/runs/20260912T191816.016104Z/hipparcos2-supplement.csv.gz`.
+Both inputs had zero rejected rows. Existing `select_brightest(..., 4096)` retained
+all 62 supplement records. The existing binary writer and quantity-aware reader
+verified 4096 records, schema/version 2, and 303136 bytes. The binary was installed
+at the configured default `mystarceiling/catalogue.bin` beneath the local data
+root; the existing configuration was preserved.
+
+Binary SHA256: `639988203a2549bc84e923df07234d116b0f37c289cff9cf710a10ecfc776bf3`.
+Window-free default launch preparation produced 125 points, zero propagation
+failures and 720 temporary magnitude exclusions; no graphical review was made.
+The Gaia archive was neither fully scanned nor rehashed. The supplement remains
+tied to the older 76,048,576-row snapshot and was **not** freshly cross-matched
+against the completed 134,217,728-row archive; see the
+[acquisition caveat](../project-state.md#acquisition-status).
+
+## Catalogue command integration — 2026-10-24
+
+`msc catalogue build` now exposes the existing parsers, selector and binary
+encoding through strict TOML settings and temporary CLI overrides. The owner
+changed membership to Hipparcos-first: retain usable supplement records up to
+capacity, fill remaining slots from the ordered Gaia prefix, then sort the chosen
+records using the existing common magnitude/catalogue/ID ordering. If Hipparcos
+fills capacity, no Gaia source is opened. Exact capacity, replacement protection
+and checked temporary-file publication follow the
+[application contract](application-controls.md#catalogue-controls).
+
+A real-data build with capacity 4096 consumed the current 62-record supplement
+and 4034 accepted Gaia rows. Its 303136-byte output matches the SHA256 above,
+so this baseline selection is unchanged. This does not revalidate the supplement's
+overlap preparation against the final Gaia archive. No full archive scan was made.
 
 ## Implemented Hp-to-G preparation
 
@@ -118,7 +213,7 @@ astronomy calculations explicitly access that core value. There is no old
 The field-by-field version-2 binary encoding remains unchanged (32-byte header,
 74-byte records), as do sorting, parsing errors, and bounded M1 propagation and
 display policy. This is an ownership boundary, not a performance layout change.
-AI implemented and validated the owner-directed refactor; no additional M2
+The refactor was implemented and validated; no additional M2
 rendering or control features are included.
 
 ## Remaining decisions

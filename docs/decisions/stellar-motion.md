@@ -1,7 +1,7 @@
 # Stellar proper-motion propagation
 
-Status: core operation and bounded Hipparcos M1 scene integration implemented
-and verified on 2026-09-13.
+Status: core operation verified on 2026-09-13; common-position preparation moved
+from the M1 scene into catalogue parsing/building on 2026-10-25.
 
 ## Selected model
 
@@ -83,13 +83,25 @@ The complete suite passed 106 of 106 tests on 2026-09-13.
 - The model omits radial velocity, perspective acceleration, binaries, Galactic
   dynamics, precession-nutation, aberration, refraction, and other
   observed-place effects.
-- Passing numerical tests does not establish accuracy over arbitrary historical
-  or future intervals. A supported date range and tolerance remain an M3
-  decision.
+- Numerical tests cover the propagation operation within their stated inputs.
+  [M6 reference comparisons](https://github.com/users/bymedeu/projects/5?pane=issue&itemId=356887144)
+  track angular error for declared dates and star populations.
 - M1 leaves Gaia J2016 directions unchanged and propagates Hipparcos J1991.25
   directions to J2016 before local transformation. Source measurements remain
   unchanged. This is the approved catalogue epoch target, not a claim that
   `2016-01-01 00:00:00 UTC` equals the precise J2016 Julian epoch.
+
+## Accepted M2 preparation direction — 2026-10-25
+
+Both parsers now prepare source directions at J2016, including a nonstandard
+Gaia input epoch. Source G-like magnitude, proper-motion components and parallax
+are retained; the stored epoch refers to the prepared position. Keeping the native
+motion components is an accepted M2 approximation, not a fully rebased motion
+state. The [M5 viewer](application-controls.md#milestone-boundary) consumes
+the prepared direction without propagating it to the viewing instant. Failed
+preparation is rejected during loading and included in the build warning.
+Binary version 3 requires J2016 on writing and reading. See the
+[accepted appearance/preparation limits](ceiling-product-output.md#accepted-catalogue-preparation--2026-10-25).
 
 ## Reference behavior
 

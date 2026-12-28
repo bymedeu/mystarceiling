@@ -1,88 +1,76 @@
 # Current record-size accounting
 
-Measured 2026-10-18 using current headers at MSC commit `44c2727`, GCC 16.2.1
-on the local Linux target. MODE GREEN: a tiny temporary C++ program in `/tmp`
-printed `sizeof` and `alignof`; no catalogue was allocated/read/rendered.
-
-```sh
-g++ -std=c++26 -freflection -I /home/amade/projects/portfolio/msc/include /tmp/msc-record-sizes.cc -o /tmp/msc-record-sizes
-/tmp/msc-record-sizes
-```
-
-The program included `core/astronomy/star.hh`, `catalogue/catalogue_star.hh` and
-`render/opengl_renderer.hh` under `mystarceiling/`, then printed `sizeof(T)` and
-`alignof(T)` for the three types. Results are ABI/compiler dependent, not a
-chosen future layout or portable wire contract.
+Measured 2026-10-28 after promoting the animated viewer, GCC 16.2.1 on the local
+Linux target. A temporary program included the public Star, CatalogueStar and
+appearance headers and printed `sizeof` and `alignof`; it allocated no catalogue.
+These are ABI/compiler-dependent sizes, not measured peak RSS or portable wire layout.
 
 | Type (under `msc::`) | sizeof, bytes | alignof, bytes |
 | --- | ---: | ---: |
-| core::astronomy::Star | 72 | 8 |
-| catalogue::CatalogueStar | 88 | 8 |
-| render::ScreenPoint | 12 | 4 |
+| core::astronomy::LinearRgb8 | 3 | 1 |
+| core::astronomy::Star | 64 | 8 |
+| catalogue::CatalogueStar | 80 | 8 |
+| render::TrialStar | 48 | 8 |
+
+TrialStar contains double-precision ENU direction and magnitude, RGB8 and an
+integer animation key. RGB remains compact in the catalogue and scene, with no
+persistent expanded float colour copy. The static ScreenPoint type and renderer
+have been removed. Historical Star/CatalogueStar/ScreenPoint measurements were
+72/88/12 bytes on 2026-10-18 and 64/80/16 bytes on 2026-10-25.
 
 ## One-vector arithmetic, not peak memory
 
-Each cell is `count × sizeof(T)` in binary units, assuming exactly N elements.
+Each cell is `count * sizeof(T)` in binary units, assuming exactly N elements.
 It excludes vector metadata, spare capacity, allocator overhead and simultaneous
-allocations. Version-2 binary records use **74 bytes**, plus a **32-byte header**
+allocations. Version-3 binary records use **68 bytes**, plus a **32-byte header**
 per full file, independently of in-memory padding.
 
-| Sources | Star | CatalogueStar | ScreenPoint | Binary records |
+| Sources | Star | CatalogueStar | TrialStar | Binary records |
 | ---: | ---: | ---: | ---: | ---: |
-| 4,096 | 0.28125 MiB | 0.34375 MiB | 0.046875 MiB | 0.2890625 MiB |
-| 262,144 | 18 MiB | 22 MiB | 3 MiB | 18.5 MiB |
-| 1,048,576 | 72 MiB | 88 MiB | 12 MiB | 74 MiB |
-| 134,217,728 | 9 GiB | 11 GiB | 1.5 GiB | 9.25 GiB |
+| 4,096 | 0.25 MiB | 0.3125 MiB | 0.1875 MiB | 0.265625 MiB |
+| 262,144 | 16 MiB | 20 MiB | 12 MiB | 17 MiB |
+| 1,048,576 | 64 MiB | 80 MiB | 48 MiB | 68 MiB |
+| 134,217,728 | 8 GiB | 10 GiB | 6 GiB | 8.5 GiB |
 
-The completed gzip CSV archive is **8,575,699,250 bytes** (7.986742 GiB,
-8.575699250 decimal GB). Compression and CSV contents differ from binary
-schema 2: the archive size is not runtime RAM. At 134,217,728 sources, a complete
-version-2 binary file would be **9,932,111,904 bytes** including the header.
-Completed acquisition does not establish full-size loading or rendering.
+At 134,217,728 stars, RGB8 alone occupies 384 MiB. A complete version-3 binary
+would be 9,126,805,536 bytes including its header. These are arithmetic examples,
+not evidence of full-catalogue loading or rendering. The acquired gzip CSV archive
+is 8,575,699,250 bytes; compression/source columns differ from binary records,
+so archive size does not describe runtime RAM.
 
 ## Current lifetimes and extra memory
 
-Inspection of `src/cli/main.cc` shows parsed Gaia and Hipparcos vectors retained
-in their results. `auto combined = parsed->stars` copies Gaia records, then
-inserts the supplement. `select_brightest(std::move(combined), 4096)` transfers
-that vector into the by-value selector, which stable-sorts and erases the tail.
-Erasing elements does not necessarily shrink capacity; stable sort may allocate
-workspace. `selected` remains alive while the written binary is read into another
-`stars` vector, and both remain in scope through scene construction/rendering.
-The moved-from vector's state must not be counted as another full copy.
+Building reads Hipparcos first, then only the remaining accepted Gaia count.
+The Gaia input vector and combined selection briefly coexist during insertion;
+stable sorting can allocate workspace and erasing records need not shrink capacity.
+The selected vector remains alive while completed-output verification reads a
+second full selected-count vector. These allocations end with the build command.
 
-`make_m1_scene` reserves ScreenPoint capacity equal to the input count even though
-visibility and magnitude filtering yield fewer live points. The renderer uploads
-live point bytes into an OpenGL buffer. These source, selected, reloaded and scene
-vectors overlap in lifetime. Exact capacities and allocations were not measured.
-Blindly extending this demonstration round trip to the entire archive is not a
-bounded-memory design. No lifecycle change is authorized here.
+Viewing loads the requested binary prefix into CatalogueStar records.
+`make_m1_scene` requests TrialStar capacity for the full loaded count and keeps
+above-horizon sources, including faint and off-viewport sources for renderer
+selection and edge footprints. Catalogue and scene coexist during construction;
+`prepare_view` releases the loaded catalogue before returning the scene for
+rendering. The scene stays alive throughout the window's lifetime.
 
-One-vector arithmetic excludes simultaneous vectors, sort workspace, GPU buffers,
-framebuffer, driver/allocator overhead, OS and other programs. It is **size
-accounting, not measured peak RSS or a performance benchmark**. A 16 GB laptop
-cannot devote its whole memory to an 11 GiB catalogue vector.
+Renderer upload briefly creates a separate CPU instance vector containing float
+ENU/magnitude, RGB8 and integer identity keys, then copies it to a GPU buffer.
+That temporary vector is destroyed after upload; the scene and GPU buffer remain.
+The RGBA32F light attachment adds `width*height*16` bytes, about 14.1 MiB at
+1280x720, and is reallocated on resize. Frame preparation uses 24 shared
+three-float frequency records (288 bytes), without per-source animation history.
+Exact capacities, peak allocations, other framebuffer/driver overhead and RSS
+have not been measured here. See the [viewer model](stellar-appearance-trial.md).
 
-An image framebuffer scales with **pixel count × bytes per pixel × buffer count**,
-plus depth/MSAA/driver choices. Catalogue memory scales with **source count ×
-record size and simultaneous representations**. For illustration only, one
-1920×1080 RGBA8 colour buffer is 8,294,400 bytes; this does not describe actual
-framebuffer allocation or catalogue memory.
+Framebuffer storage scales with pixel count; source records scale with catalogue
+count and simultaneous representations. Neither acquisition nor this arithmetic
+establishes that a system with 16 GB of RAM can display the full catalogue.
+[M3](../milestones/m3-benchmarking.md) establishes repeatable measurement; M6
+investigates high usage and bounded memory without a fixed million-source gate.
+Former M7's larger-catalogue concerns (superseded numbering) now belong to current
+M6; out-of-core techniques remain conditional responses to measured limits.
 
-## Three distinct planning claims
-
-- Workload-size controls choose a magnitude limit or proposed optional count cap;
-  they reduce selected work but do not prove efficient scaling.
-- M4 requires an actually measured million-source CPU pipeline and bounded-memory
-  preparation baseline: record loading/update/projection/drawing and memory on
-  named hardware. The arithmetic here does not satisfy that milestone.
-- Out-of-core processing keeps a bounded working set while handling data larger
-  than practical RAM, with disk/decompression/I/O costs. It belongs to conditional
-  large-catalogue runtime scope. No chunk, mapping, streaming, batch layout, RGBE
-  encoding or schema is selected by this note.
-
-Source data may remain reproducible on disk while a compact prepared appearance
-omits unused hot-memory fields. Removing photometry from canonical Star or the
-binary schema remains an unapproved RED decision. See
-[appearance/output boundaries](ceiling-product-output.md) and
-[roadmap](../../README.md#milestones).
+The owner accepted compact prepared colour with source CSVs retained offline.
+See [colour assumptions](stellar-colour.md),
+[prepared records](catalogue-integration.md#current-prepared-catalogue--2026-10-25)
+and the [roadmap](https://github.com/users/bymedeu/projects/5).
