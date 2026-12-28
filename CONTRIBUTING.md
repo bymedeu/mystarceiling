@@ -146,6 +146,10 @@ the default driver path. Direct invocation of the test executable does not apply
 CTest's environment property; set the override explicitly for that case. See the
 [workaround evidence and coverage limits](docs/decisions/stellar-appearance-trial.md#headless-leak-check-workaround--2026-10-31).
 This is a test-only workaround, not a Mesa fix or a performance configuration.
+The hosted Quality job selects Mesa from Debian trixie-backports and logs the
+installed provider versions. Trixie's Mesa 25.0.7 still reports EGL/driver
+allocations at GLFW teardown with the portable-path override. Both hosted
+correctness builds run their OpenGL tests against the backported provider.
 
 Checks exercise production shader code, compact instance upload, light
 accumulation and display drawing. They compare CPU/shader light before tone
