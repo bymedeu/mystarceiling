@@ -1,6 +1,10 @@
 # Project todo list
 
-Owner decisions recorded on 2026-10-25 and updated on 2026-10-28. This list
+Active work and requirements live in the [GitHub Project](https://github.com/users/bymedeu/projects/5).
+Read the relevant card first; use this page only for the specific historical or
+technical evidence it links. Do not load this full page for every task.
+
+Owner decisions recorded on 2026-10-25 and updated through 2026-12-10. This list
 records completed bounded work and planned follow-up. Open tasks do not select
 implementation tooling.
 
@@ -24,9 +28,9 @@ usage instructions continue to be maintained while M2 is implemented.
 - [ ] Consider the optional [colour-conversion refinements](decisions/ceiling-product-output.md#deferred-accuracy-work)
   after M2, if their visible benefit justifies the effort. No calibration campaign
   or richer-spectra acquisition is required to finish M2.
-- [ ] Revisit the [motion model and supported date range](decisions/stellar-motion.md#accepted-m2-preparation-direction--2026-10-25)
-  during M5 observer/time planning. More complete astrometry remains a scoped
-  future choice, not an implied requirement to implement every physical effect.
+- [ ] Quantify angular position error for the approximate J2016 preview in
+  [M6](https://github.com/users/bymedeu/projects/5?pane=issue&itemId=356887144).
+  More complete astrometry remains a separate choice.
 
 The [accepted catalogue preparation decision](decisions/ceiling-product-output.md#accepted-catalogue-preparation--2026-10-25)
 is the canonical record of the current approximations and remaining design details.
@@ -39,9 +43,22 @@ is the canonical record of the current approximations and remaining design detai
 - [x] Adopt the owner-approved stronger native comparison as the ×1 baseline,
   with a bounded visual response and 30 fps ceiling. Remove temporary comparison
   controls and guides; see the [current model](decisions/stellar-appearance-trial.md).
-- [ ] Build the accepted separate developer executable in [M3](milestones/m3-benchmarking.md),
-  with operation, pipeline, memory and rendering measurements, scaling curves and
-  reproducible comparisons. Measure loaded/submitted/visible counts separately.
+- [x] Build the first bounded [M3 developer executable](milestones/m3-benchmarking.md)
+  with Google Benchmark: 1M/4M coordinate batches, shared scintillation preparation,
+  complete offscreen rendering and console/JSON output with reproducible context.
+- [x] Add separate 1M/4M star/display pass timing cases while retaining the
+  complete-render baseline; see the [M3 measurement contract](milestones/m3-benchmarking.md#slice-2--production-render-pass-attribution).
+- [x] Add 12/24-ray rendering cases against the four-ray reference at 1M/4M,
+  plus filter-aware active/completed case counters. See [slice 3](milestones/m3-benchmarking.md#slice-3--ray-profile-scaling).
+- [x] Complete combined validation of the authorized two-case
+  [slice 4 twinkle-identity experiment](milestones/m3-benchmarking.md#slice-4--twinkle-identity-experiment)
+  and CPU throughput/readability changes. Retain the matched production pass
+  reference; unit gain measures render sensitivity, not additive twinkle cost.
+- [ ] Complete combined validation of [slice 5 count sweeps and scaling analysis](milestones/m3-benchmarking.md#slice-5--count-sweeps-and-scaling-analysis),
+  including reference-only duration/rate tables, legend and optional estimates.
+- [ ] Extend M3 with controlled GPU experiments, pipeline/memory measurements, broader
+  workloads, measured memory use and controlled before/after comparisons. Keep
+  loaded/submitted/visible counts distinct.
 - [ ] Use and extend that suite in M6 for high usage and measured optimization.
   Workload size is not fixed at 1M; former M7 (superseded numbering) is folded
   into current M6. Preserve bounded memory and the accepted appearance when
@@ -66,7 +83,7 @@ is the canonical record of the current approximations and remaining design detai
 
 ## Later customization
 
-- [ ] Discuss the owner's suggested JSON-based appearance/behaviour customization
+- [ ] Discuss JSON-based appearance/behaviour customization
   after the current visual behaviour is settled. This is a possible later option;
   no schema, parser, persistence mechanism or implementation is selected. Do not
   add appearance-tuning keys to the current configuration as part of the viewer
@@ -81,13 +98,12 @@ is the canonical record of the current approximations and remaining design detai
   [policy and measured result](hipparcos2-datasets.md#verified-result-run-20261028t194241299001z).
 - [ ] Revisit completeness/component identity and photometric disagreements only
   within a separately agreed accuracy scope. Current fit limits, probabilistic
-  matches and normal capacity truncation remain explicit limitations. This repair
-  does not close the catalogue-understanding checkpoint or M2.
+  matches and normal capacity truncation remain explicit limitations.
 
 ## Camera and perceived colour
 
-- [ ] Implement camera movement and zoom during M5, with declared projection and
-  orientation; keep camera motion independent of astronomical time.
+- [x] Implement [M5 camera movement and zoom](decisions/application-controls.md#camera-and-zoom)
+  with declared projection and orientation, independently of astronomical time.
 - [x] Implement initial [faint-star desaturation](decisions/stellar-colour.md#faint-star-desaturation--2026-10-31)
   toward grey while preserving catalogue RGB and linear luminance. The current
   magnitude proxy is a visual approximation; future condition-dependent visibility
@@ -95,7 +111,7 @@ is the canonical record of the current approximations and remaining design detai
 
 ## Optional extensions
 
-M8–M13 remain conditional in the [canonical roadmap](../README.md#milestones).
+M8–M13 remain conditional in the [canonical roadmap](https://github.com/users/bymedeu/projects/5).
 M8 covers a justified CUDA comparison; M9 covers planets, satellites and ordinary
 meteors/shooting stars. M10 covers deterministic synthetic JSON and a separate
 behavior/settings JSON contract, M11 long exposure, M12 strongly affecting

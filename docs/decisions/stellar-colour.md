@@ -52,7 +52,7 @@ The native viewer now reduces saturation for faint stars without modifying
 catalogue RGB or magnitude. No catalogue rebuild or new control is required.
 The initial implementation uses magnitude as a visibility proxy: full colour at
 G-like magnitude 1 and brighter, a smooth transition over 1–5, then neutral grey
-at 5 and fainter. The agent selected these initial internal endpoints for visual
+at 5 and fainter. These initial internal endpoints were selected for visual
 review; they are not calibrated thresholds for human vision.
 
 For magnitude `m`, let `t = clamp((m-1)/4, 0, 1)` and
@@ -87,7 +87,7 @@ remains in effect for the sanitized OpenGL cases. Tests cover the sampled fade
 curve for red and blue sources, preserved linear luminance and hue differences,
 continued achromatic faint-source flicker, CPU/shader agreement, freeze/resume
 and the existing display transfer. Cppcheck, Lizard, formatting and configured
-include checks pass. Independent dcodex review found no correctness defects;
+include checks pass. Independent review found no correctness defects;
 native visual acceptance and performance measurements remain separate.
 
 ## References

@@ -2,8 +2,8 @@
 
 Status: complete on 2026-09-13. This is historical M1 evidence. The static
 renderer and temporary G<=4 display path described below were removed on
-2026-10-28; see the [current animated viewer](../decisions/stellar-appearance-trial.md)
-and [project state](../project-state.md) for current behavior.
+2026-10-28. The [configured M5 viewer](../decisions/application-controls.md)
+supersedes the fixed observer and instant as the interactive entry point.
 
 Target: 29 November 2026.
 
@@ -113,7 +113,7 @@ explicit approximation `UT1 = UTC` and the existing simplified rotation/local
 frame path. This is adequate for the first visual baseline, but it introduces a
 small rotation error and omits parts of a complete high-accuracy observed-place
 calculation. M1 must state that limitation. The then-planned M3 (historical
-numbering; now M5 in the [current roadmap](../../README.md#milestones)) would
+numbering; now M5 in the [current roadmap](https://github.com/users/bymedeu/projects/5)) would
 select and validate the full time/frame model rather than silently extending
 this approximation.
 

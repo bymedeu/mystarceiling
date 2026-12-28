@@ -10,7 +10,10 @@ colours were accepted separately. The implemented scope's later engineering
 closeout is recorded below; physical calibration and demonstrated owner mastery
 are not claimed. The historical filename is retained for existing links.
 
-## Run
+## M2 launch and controls (historical)
+
+For the configured observer, time playback and camera in M5, see the
+[current viewer reference](application-controls.md).
 
 ```sh
 ./msc view
@@ -148,7 +151,7 @@ accepted native-comparison response byte-for-byte at a fixed 1/60-second step
 animation resumed correctly. This establishes that promotion preserved the
 approved response in that workload; it is not a performance measurement.
 
-The independent dcodex review on 2026-10-28 found no blocker for native visual
+The independent review on 2026-10-28 found no blocker for native visual
 review. It identified two follow-ups: forming the midpoint before phase reduction
 loses precision at extreme elapsed times (about 32.55 microseconds at `t=1e12`,
 `dt=1/60`), and the temporary GPU harness is not retained in the repository.

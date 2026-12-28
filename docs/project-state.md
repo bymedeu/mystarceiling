@@ -1,19 +1,22 @@
 # Current project state
 
-Last updated: 2026-10-31.
+Active work and requirements live in the [GitHub Project](https://github.com/users/bymedeu/projects/5).
 
-This is the short hand-off record for continuing MSC from another account or
-session. Detailed decisions remain in the linked focused documents.
+Last updated: 2026-12-28.
+
+This page records implementation evidence. Detailed decisions remain in the
+linked focused documents; active requirements and status remain in the Project.
 
 M1 is complete on 2026-09-13. The implemented M2 appearance/data-control scope
 is engineering-validated; see its [closeout checklist](milestones/m2-ceiling-appearance.md#engineering-closeout--2026-10-30).
-All 226 ordinary and leak-enabled sanitizer tests now pass, including the eight
+The M2 closeout recorded 226 ordinary and leak-enabled sanitizer tests, including the eight
 optional headless OpenGL checks. Sanitizer checks use a test-only Mesa override;
 see the [workaround and coverage limits](decisions/stellar-appearance-trial.md#headless-leak-check-workaround--2026-10-31).
 The viewer retains its default driver path. It now applies
 [faint-star desaturation](decisions/stellar-colour.md#faint-star-desaturation--2026-10-31)
 as a magnitude-based visual approximation, preserving catalogue RGB.
-The separate understanding checkpoint remains open. M3 benchmarking has not started.
+M3 slices 1–13 are implemented. The [M3 closeout](milestones/m3-benchmarking.md#engineering-closeout)
+records the engineering baseline. Source integration is tracked separately.
 
 The first bounded M2 refactor separates source-independent
 `core::astronomy::Star` and its measurement wrappers from
@@ -26,7 +29,7 @@ the pre-refactor writer.
 
 ## Current planning baseline
 
-The [README roadmap](../README.md#milestones) is canonical. Owner revision,
+The [Project roadmap](https://github.com/users/bymedeu/projects/5) is canonical. Owner revision,
 2026-10-28: M3 benchmarking precedes M4 documentation; camera movement/zoom
 belongs to M5. M6 now covers high-usage measurement and optimization without a
 mandatory million-source gate, including the historical large-catalogue
@@ -35,40 +38,39 @@ and consolidation. M8 is optional CUDA; M9 is discrete objects; M10–M13 cover
 JSON-driven synthetic skies and customization, long exposure, illumination,
 and clouds. Optional extensions remain conditional; the changed scope has no
 recalculated schedule.
-The [M3 record](milestones/m3-benchmarking.md) distinguishes accepted goals
-from the proposed measurement design. The standalone developer executable is
-accepted; it is not implemented. The [M2 sequence](milestones/m2-ceiling-appearance.md#approved-sequence)
+The [M3 record](milestones/m3-benchmarking.md) documents the linked selection
+and rendering baseline, diagnostics, opt-in experiments and comparison
+boundaries. Current validation evidence is in the Project.
+The [M2 sequence](milestones/m2-ceiling-appearance.md#approved-sequence)
 and [existing controls](decisions/application-controls.md) remain in effect.
 [M4 documentation](todo.md#m4-project-documentation) follows
 benchmarking and precedes M5; tooling remains to choose.
-Part 1 catalogue
-build/info and configured viewing are implemented; the broader understanding
-checkpoint remains open.
+Catalogue build, catalogue inspection and configured viewing are implemented.
 
-CPU-first portable delivery targets a 16 GB Linux laptop without an NVIDIA GPU.
-The RTX 3060 is on a separate Windows desktop; Linux there is a future possibility.
-CUDA is conditional on setup/access and a justified measured workload.
+CPU-first portable delivery remains the baseline. CUDA is conditional on a
+justified measured workload; the initial benchmark uses the existing OpenGL
+renderer rather than introducing a compute backend.
 [Size accounting](decisions/memory-accounting.md) measured Star/CatalogueStar/
 TrialStar at 64/80/48 bytes on 2026-10-28, all aligned to 8 bytes. ScreenPoint
 and the static renderer have been removed; these sizes are not peak RSS or a
 benchmark.
 Completed 134m acquisition does not demonstrate full-catalogue runtime capability.
 
-## Required understanding checkpoint
+## M3 implementation evidence
 
-Owner decision, 2026-09-14: catalogue integration is the first identified debt
-in algorithmic understanding. Before the next substantial implementation task,
-pause for the [Algorithmic Ownership Gate](../README.md#algorithmic-ownership-gate).
-The owner must explain the current pipeline against its seven questions where
-applicable, close any gaps through discussion and teach-back, and explicitly
-approve implementation before work proceeds. Status: open; understanding has
-not yet been demonstrated. Earlier implementation approvals do not close it.
+`msc_bench` defaults to 21 cases at one million loaded stars and seven
+repetitions. Coordinate conversion runs once on a fixed batch. Selection,
+packing, buffer setup and rendering measurements retain their requested scene
+sizes. The linked replay times the actual horizon survivors through offscreen
+rendering and observes process RAM separately from declared footprint.
+The [measurement contract](milestones/m3-benchmarking.md) specifies each boundary.
 
-Start from [catalogue integration](decisions/catalogue-integration.md) and trace
-the actual acquisition/preparation, overlap resolution, parsers, normalized
-records, brightness selection, binary storage, and scene hand-off. Inspect code
-and tests to distinguish implemented behavior from intended design. See the
-[decision history](development-history/2026-09-14.md).
+The reviewed deterministic sweep covers 250 000, 1 000 000 and 4 000 000 loaded
+stars. The final eligibility and report comparison also exercises 50 000 and
+1 000 000 in a single invocation. The
+[closeout evidence](https://github.com/users/bymedeu/projects/5?pane=issue&itemId=336955538)
+records locally validated scope and review status. Future real catalogue
+measurements and new algorithm comparisons belong with the work they support.
 
 ## Historical M1 evidence
 
@@ -103,7 +105,7 @@ Source/capacity configuration, temporary CLI overrides and file logging are
 integrated. All 176 C++ tests pass in ordinary and ASan/UBSan builds; all 30
 Python tests pass. Cppcheck, Lizard and formatting checks pass.
 The complete current usage and required TOML schema are in
-[README](../README.md#run-the-prepared-catalogue-viewer); detailed behavior is in
+[configuration example](decisions/application-controls.md#configuration-example); detailed behavior is in
 [application controls](decisions/application-controls.md).
 
 ## Initial M2 part-2 implementation
@@ -124,7 +126,7 @@ removed. No physical-display review or full-size runtime claim follows. See the 
 [prepared catalogue contract](decisions/catalogue-integration.md#current-prepared-catalogue--2026-10-25)
 and [memory evidence](decisions/memory-accounting.md).
 
-## Current animated viewer
+## Historical M2 animated viewer
 
 Plain `msc view` always prepares and shows the animated scene. On 2026-10-28 the
 owner requested promotion of the existing animation and removal of the static
@@ -141,8 +143,7 @@ the bounded response follows linear signal averaging. See the
 [viewer model](decisions/stellar-appearance-trial.md) for verification and limits.
 Optimization and million-source animation remain future measured work;
 zone/tier strategies are unimplemented. The subsequent [engineering closeout](milestones/m2-ceiling-appearance.md#engineering-closeout--2026-10-30)
-retains validation for the implemented scope; the broader understanding checkpoint
-remains open.
+retains validation for the implemented scope.
 
 The stronger ×1 baseline passes 218 C++ tests in ordinary and leak-enabled
 ASan/UBSan builds, formatting, cppcheck and Lizard. Its 100-frame offscreen crop
@@ -155,13 +156,15 @@ sandbox tracing after LeakSanitizer rejected that environment. The rebuilt
 native viewer was launched using plain `msc view`; owner review of this launch
 remains separate from automated checks.
 
-## Future direction, not implemented
+## M5 viewer preview
 
-Automatic visibility and future CLI/GUI controls remain future work. Current
-local time is the approved future time default; the default observer and
-place-name resolution remain open. The viewer still uses fixed Toulouse/time.
-The current viewer does not implement camera controls, physical exposure
-integration, Moon/cloud models, zone selection or rendering tiers.
+The accepted M5 closeout covers a configured observer, startup time and
+playback, camera movement, zoom and display selection over prepared J2016
+directions. See the [preview boundary](decisions/application-controls.md#milestone-boundary)
+and the [M6 accuracy card](https://github.com/users/bymedeu/projects/5?pane=issue&itemId=356887144)
+for the scope of future numerical validation. Condition-dependent
+detectability, physical exposure integration and Moon/cloud effects remain
+future work.
 
 ## Acquisition status
 
@@ -197,8 +200,7 @@ the catalogue's complete-row subset establishes general sky completeness.
 Repair validation passes 217 C++ tests in ordinary and leak-enabled ASan/UBSan
 builds, 35 offline Python tests, cppcheck, Lizard, formatting and Ruff checks.
 Rendering, colour and motion models are unchanged; no new graphical acceptance
-or scientific accuracy claim follows. The broader understanding checkpoint
-remains open.
+or scientific accuracy claim follows.
 
 ## Open owner decisions
 
@@ -206,16 +208,13 @@ remains open.
 - richer native/derived photometry beyond the bounded runtime contract;
 - conflict reporting for otherwise usable source records;
 - whether magnitude/spatial layers are justified after M3 measures the baseline;
-- future appearance/control extensions; camera movement/zoom belongs to M5;
+- future appearance and control extensions beyond the M5 preview;
 - output geometry/projection, fixture mapping, transport and controller contract;
 - future perceived-colour/brightness controls and calibration; the accepted M2
-  viewer remains the reference. Future-date motion handling remains M5 work.
+  appearance remains the reference. Stellar motion at the viewing date is
+  outside the M5 model.
 
-Owner requirements and proposals are distinguished from agent explanations and
-implementation state in the [ceiling/output decision note](decisions/ceiling-product-output.md).
-Camera/time and device implementation remain future scope beyond the implemented
-controls and initial colour path. The understanding
-checkpoint remains open.
+The [ceiling/output decision note](decisions/ceiling-product-output.md) records open design choices. Device implementation remains open.
 
 ## Key records
 

@@ -1,12 +1,7 @@
 # M2 — Ceiling appearance and data controls
 
-Planning note, 2026-10-19. **Estimate: 13 December 2026; scope to discuss**, not
-implementation approval. The primary assistant proposed this date; the owner
-did not choose the intermediate milestone dates. The estimate has not been
-recalculated for the 2026-10-28 roadmap revision and renumbering. See the
-[roadmap](../../README.md#milestones). The
-[owner-understanding checkpoint](../project-state.md#required-understanding-checkpoint)
-remains open before substantial implementation.
+Planning record from 2026-10-19. See the [Project roadmap](https://github.com/users/bymedeu/projects/5)
+for current milestone scope.
 
 ## Approved sequence
 
@@ -18,8 +13,7 @@ Discuss, then implement/review each part in order:
 4. Validation/closeout.
 
 Scope approval is not blanket implementation approval. Do not design every later
-detail now. Part 1 follows the approved requirements, assistant recommendations
-and open choices in [application controls](../decisions/application-controls.md#catalogue-controls)
+detail now. Part 1 follows the requirements and open choices in [application controls](../decisions/application-controls.md#catalogue-controls)
 and [launch configuration](../decisions/application-controls.md#launch-configuration).
 Path-prediction/generation speed modes are future ideas, not M2 requirements.
 
@@ -70,8 +64,7 @@ first, followed by only the necessary accepted Gaia records. The selected
 records are stored in brightness order. Build/info and failure handling have
 integration coverage. All 176 C++ tests pass in both warning-as-error and
 ASan/UBSan builds; all 30 Python tests pass. Cppcheck, Lizard and formatting
-checks pass. The broader
-catalogue-understanding checkpoint stays open.
+checks pass.
 
 ## Initial part-2 colour implementation — 2026-10-25
 
@@ -151,6 +144,5 @@ Calibration, physical realism and extreme-uptime accuracy are not claimed.
 The implemented scope has retained engineering validation. The later
 [headless leak-check workaround](../decisions/stellar-appearance-trial.md#headless-leak-check-workaround--2026-10-31)
 passes all 224 tests with leak detection enabled; its test-only provider override
-and default-driver coverage limitation remain explicit. This does not close
-the separate [understanding checkpoint](../project-state.md#required-understanding-checkpoint)
-or claim demonstrated owner mastery. M3 has not started.
+and default-driver coverage limitation remain explicit. This engineering closeout
+preceded M3.

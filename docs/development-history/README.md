@@ -1,24 +1,12 @@
 # Development discussion history
 
-This directory preserves concise evidence of owner-directed, AI-assisted
-development. It records discussions that introduce or clarify a material
-requirement, choice, risk, implementation boundary, or verified result.
-
-Use one dated file per active development day. Each entry should state:
-
-- the topic and meaningful choices considered;
-- whether the result is an owner decision, an open question, or an agent
-  recommendation;
-- the owner's stated reason, without inventing additional motivation;
-- implementation and validation status;
-- the role AI played in investigation, implementation, or review.
-
-Do not reproduce conversations verbatim. Detailed scientific and architectural
-rationale belongs in focused decision documents; the history links to those
-documents and records how the result was reached.
+This directory records dated technical decisions, rationale, implementation
+status, and verification.
 
 ## Entries
 
+- [2026-12-10](2026-12-10.md)
+- [2026-12-09](2026-12-09.md)
 - [2026-10-31](2026-10-31.md)
 - [2026-10-30](2026-10-30.md)
 - [2026-10-28](2026-10-28.md)

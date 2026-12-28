@@ -60,7 +60,7 @@ The completed run started at 16:28:59.761589 UTC and finished at
 | Initial broad Markdown read produced excessive, truncated output, especially from the Gaia acquisition log | Narrowed subsequent reads to relevant files, sections, checkpoint data, and source code. |
 | A guessed `gaia_source.hh` path did not exist | Inspected the actual `star.hh`, `stellar_measurements.hh`, and `gaia_csv.cc` definitions. |
 | Some official documentation URLs could not be opened through the browser tool | Consulted other official provider pages and retrieved the CDS schema directly with curl. |
-| Sandboxed CDS curl request failed with exit code 6, unable to resolve the host | Requested network escalation and retried successfully; did not bypass the approval mechanism. |
+| Sandboxed CDS curl request failed with exit code 6, unable to resolve the host | A retry with network access succeeded. |
 | ESA TAP cross-match probe timed out after 40 seconds, exit code 28 | Verified the same official DR3 table at Gaia@AIP and used that partner endpoint, recorded explicitly in each run. No change was made to the Gaia downloader's endpoint. |
 | HTTP success alone would not prove a complete query result | Checked VOTable query status including trailing overflow indicators, exact field schema, and a separately queried matching-row count. |
 | A published match can be questionable | Kept the original pair, distance, neighbour count and flag; documented the HIP 71681 discrepancy without silently accepting or repairing its identity. |

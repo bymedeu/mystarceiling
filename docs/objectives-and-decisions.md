@@ -1,9 +1,7 @@
 # MSC objectives and decisions
 
-Captured from the owner discussion beginning on 2026-09-08. This is the detailed
-scope, learning, and decision record. It now includes the approved milestone
-schedule, while AGENTS.md remains authoritative for ownership modes and delivery
-gates. Recording a milestone does not authorize its implementation.
+This record preserves project-wide decisions and historical context. See the
+[Project roadmap](https://github.com/users/bymedeu/projects/5) for current scope.
 
 ## Product ambition stated by the owner
 
@@ -79,17 +77,14 @@ implementation-status statements below are dated history; use
   required values are rejected rather than converted to default numeric values.
 - Prefer short aliases for fixed-width integer types in .cc files. Avoid defining
   these aliases in public headers by default. This is the owner's style preference.
-- When requesting permission, show the exact command to be run each time.
 - Retained acquisition/reference prefixes include 4,096, 65,536, 262,144 and
   1,048,576 records. The 134,217,728-record acquisition fits the 10 GB source cap;
   it is not a simultaneous-runtime commitment. M3/M6 select measured workloads
-  without a mandatory 1M gate; see the [current roadmap](../README.md#milestones).
-- The owner directs requirements and important engineering decisions, and wants
-  the assistant to teach, explain alternatives, and disagree when warranted.
+  without a mandatory 1M gate; see the [current roadmap](https://github.com/users/bymedeu/projects/5).
 
 ## Current planning baseline — revised 2026-10-28
 
-The [README roadmap](../README.md#milestones) is the canonical current scope and
+The [Project roadmap](https://github.com/users/bymedeu/projects/5) is the canonical current scope and
 planning table. M3 benchmarking precedes M4 documentation and M5 observer, time
 and camera work, including movement and zoom. M6 covers high-usage measurement
 and optimization without a mandatory 1M gate, including former M7's
@@ -107,12 +102,7 @@ and [memory accounting](decisions/memory-accounting.md).
 This section retains the original milestone numbering and dates. Its labels
 describe the superseded schedule, not the current roadmap above.
 
-The owner approved a performance-first ten-milestone sequence and asked for
-dated objectives. The public README contains each milestone's objective, newly
-introduced capabilities, and engineering problems. Target dates assume roughly
-alternating weeks between MyStarCeiling and another portfolio project, with
-lower availability beginning in February 2027. Dates are planning targets rather
-than promises; scope should contract before correctness or evidence is weakened.
+The historical plan followed a performance-first milestone sequence.
 
 | Milestone | Target | Portfolio meaning |
 | --- | --- | --- |
@@ -401,7 +391,7 @@ Reference: [Gaia DR3 source schema](https://gea.esac.esa.int/archive/documentati
   Suggested catalogue subsets around 64k, 128k, 256k, and 1M+ stars. These are
   candidate workloads, not finalized datasets or downloads.
 
-### Assistant recommendations, not selected implementation
+### Earlier design proposals
 
 Starting with a small Gaia subset is now recommended because the intended main
 source is Gaia and no loader is implemented. This avoids paying for an interim
@@ -465,7 +455,7 @@ small-query access, not bulk-query throughput or the suitability of a sample.
 The local g++ default target reports 8-bit bytes, sizeof(double)=8, binary
 significand precision 53, maximum exponent 1024, minimum exponent -1021, and
 IEC 60559 support. This matches binary64 double on this target. The C++ language
-itself leaves the representation implementation-defined. Assistant recommendation:
+itself leaves the representation implementation-defined. Proposed design:
 retain double where appropriate and add compile-time checks for the required
 representation when implementation is authorized. No checks or type changes
 were implemented. A 32-bit machine/program does not inherently imply a 32-bit double.
@@ -530,7 +520,7 @@ astrometric_params_solved, duplicated_source, and random_index. source_id stays;
 acquired records must have unique IDs. Zero radial motion remains an accepted
 calculation approximation. Proper motion and parallax remain required.
 The owner conditionally prefers BP-RP unless separate bands are worthwhile;
-the assistant recommends BP-RP for the initial renderer, with no demonstrated
+the earlier recommendation was BP-RP for the initial renderer, with no demonstrated
 colour improvement from the extra field. designation and a later name mapping
 were discussed, without choosing their representation.
 The owner prefers one brightness-ordered catalogue. Git LFS is under discussion,

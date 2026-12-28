@@ -1,9 +1,7 @@
 # Star ceiling, product uses and output boundaries
 
-Status: owner clarifications updated on 2026-10-28; documentation only
-(MODE GREEN). Requirements below describe direction, not implementation approval.
-The [catalogue understanding checkpoint](../project-state.md#required-understanding-checkpoint)
-remains open.
+Updated 2026-12-28. This record includes product direction and implemented
+behavior.
 
 ## Owner requirements and priorities
 
@@ -18,7 +16,7 @@ prefix; neither policy mandates spatial selection. Camera exploration is seconda
 Remaining M2 appearance/control scope stays open; camera movement and zoom are
 assigned to M5 alongside observer/time validation. Existing dated estimates have
 not been recalculated for the owner's 2026-10-28 scope revision; see the current
-[roadmap](../../README.md#milestones).
+[roadmap](https://github.com/users/bymedeu/projects/5).
 
 LED hardware is illustrative only, not a required product target.
 Physical consumers could include LED panels or installations. Logical output
@@ -89,9 +87,10 @@ release promises:
   compare colour errors across stellar populations, and consider richer input
   photometry/spectra if justified. More storage bits alone cannot improve a
   conversion model; retained CSVs permit rebuilding after model improvements.
-- Revisit consistent motion-state propagation, radial velocity and perspective
-  effects with M5 observer/time planning. Declare the supported model/date range
-  and limitations there; full astrometric accuracy is not promised.
+- The [M5 preview](application-controls.md#milestone-boundary) uses prepared
+  J2016 directions. [M6 tracks measured angular error](https://github.com/users/bymedeu/projects/5?pane=issue&itemId=356887144).
+  Consistent motion-state propagation, radial velocity and perspective effects
+  remain candidates for later refinement.
 
 ## Proposed perceived colour
 
@@ -127,9 +126,8 @@ flux or nebular emission. RGBE does not retain spectroscopy. Real filtered
 astrophotography can be physically grounded; the limitation concerns information
 available to this model, not all filtering. No filter model is selected.
 
-The owner welcomes the 134,217,728-source workload as an optimisation challenge.
-This promises neither simultaneous interactive rendering on the 16 GB laptop nor
-a change to core deadlines. Define offline throughput separately from interactive
+The 134,217,728-source catalogue is a prospective optimization workload.
+Define offline throughput separately from interactive
 latency before making performance claims. No memory layout, indexing, streaming
 or renderer algorithm is selected. See [current memory evidence](memory-accounting.md).
 
@@ -157,19 +155,16 @@ variation, horizon dependence, exposure behavior and the accepted appearance
 when evaluating it; a lookup trades arithmetic for memory accesses. No texture
 format, animation length or approximation tolerance is selected.
 
-## Agent explanations and recommendations
+## Camera, time and launch boundaries
 
 Camera orientation and astronomical time are conceptually independent inputs.
 A simplified rotational component may share or invert frame transforms. This
 does not select camera rotation as a full astronomy model: proper motion and
-other time-dependent effects remain separate. No camera/time code is authorized.
+other time-dependent effects remain separate. The implemented M5 controls are
+described in the [viewer reference](application-controls.md).
 
-A proposed no-argument launcher would be GREEN if it only resolves paths and
-invokes the existing CLI. Adding prepare/view modes or changing the lifecycle
-would require a separate bounded plan. No launcher implementation is approved.
-The previous assistant's claim of immediate difficulty reflected its
-recommendation about user convenience; it was neither a technical blocker nor
-an owner-selected priority.
+A path-resolving launcher could invoke the existing CLI without changing its
+lifecycle. Preparation and viewing modes would require a separate design.
 
 ## Open decisions and implementation state
 
@@ -177,14 +172,13 @@ No wire protocol, animation placement (engine or controller), update rate,
 controller capability, geometry, fixture mapping, projection or ID scheme is
 selected. Device output remains direction for design discussion.
 
-The ordinary viewer uses the fixed Toulouse/time geometry with prepared
-RGB8 colour, limiting magnitude 6, scintillation, glow and unequal rays.
-The owner requested promotion to plain `msc view` and subsequently accepted
-the stronger native comparison as the new ×1 baseline, with a 30 fps ceiling.
-Temporary comparison controls and guides are removed. See the
-[viewer model and acceptance](stellar-appearance-trial.md). Events, camera/time
-controls and hardware output remain future work. See [project state](../project-state.md) and
-[application controls](application-controls.md) for existing behavior and plans.
+The M2 animated viewer used fixed Toulouse/time geometry with prepared RGB8
+colour, limiting magnitude 6, scintillation, glow and unequal rays. Its ×1
+baseline and 30 fps ceiling are documented in the
+[M2 viewer record](stellar-appearance-trial.md). The
+[M5 viewer reference](application-controls.md#milestone-boundary) covers the
+configured observer, astronomical playback and camera. Events and hardware
+output remain future work.
 
 ## M1 comparison correction
 

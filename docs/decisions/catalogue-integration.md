@@ -213,7 +213,7 @@ astronomy calculations explicitly access that core value. There is no old
 The field-by-field version-2 binary encoding remains unchanged (32-byte header,
 74-byte records), as do sorting, parsing errors, and bounded M1 propagation and
 display policy. This is an ownership boundary, not a performance layout change.
-AI implemented and validated the owner-directed refactor; no additional M2
+The refactor was implemented and validated; no additional M2
 rendering or control features are included.
 
 ## Remaining decisions
