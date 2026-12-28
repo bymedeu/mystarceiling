@@ -53,7 +53,7 @@
   "crossmatch_table": "gaiadr3.hipparcos2_best_neighbour",
   "gaia_snapshot": {
     "kind": "completed_archive",
-    "path": "/home/amade/projects/portfolio/msc/data/gaia-dr3/gaia-dr3.csv.gz",
+    "path": "data/gaia-dr3/gaia-dr3.csv.gz",
     "rows": 134217728,
     "rows_scanned": 6519,
     "verification_scope": "ordered bright prefix",
