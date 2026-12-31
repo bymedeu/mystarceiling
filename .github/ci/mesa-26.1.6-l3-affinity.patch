@@ -1,0 +1,16 @@
+Keep the x86 L3 affinity masks in storage owned by the Mesa module.
+Detection runs once, and the per-CPU loop bounds the number of masks
+by UTIL_MAX_CPUS. The masks disappear with the module on dlclose.
+
+--- a/src/util/u_cpu_detect.c
++++ b/src/util/u_cpu_detect.c
+@@ -570 +570 @@
+-      util_affinity_mask *L3_affinity_masks = NULL;
++      static util_affinity_mask L3_affinity_masks[UTIL_MAX_CPUS];
+@@ -638,3 +637,0 @@
+-               L3_affinity_masks = realloc(L3_affinity_masks, sizeof(util_affinity_mask) * num_L3_caches);
+-               if (!L3_affinity_masks)
+-                  return;
+@@ -651 +648 @@
+-      util_cpu_caps.L3_affinity_mask = L3_affinity_masks;
++      util_cpu_caps.L3_affinity_mask = num_L3_caches ? L3_affinity_masks : NULL;

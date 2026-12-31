@@ -75,6 +75,31 @@ jobs:
         run: |
           mkdir -p build/quality/coverage
           gcovr --root . --filter src/ --filter include/ --object-directory build/quality build/quality --print-summary --html-details build/quality/coverage/index.html --xml build/quality/coverage/coverage.xml
+      - name: Build headless Mesa provider for sanitizer tests
+        run: |
+          # Mesa 26.1.6 leaves the Zen L3 affinity table allocated after EGL
+          # unloads Gallium. Build the software provider with bounded storage.
+          # Use Debian's Python and its Meson modules for the provider build.
+          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bison flex libdrm-dev libexpat1-dev libglvnd-dev libzstd-dev llvm-19-dev \
+            meson ninja-build patch python3-mako python3-yaml zlib1g-dev
+          lscpu | sed -n '/^Vendor ID:/p; /^Model name:/p'
+          mkdir -p /tmp/msc-mesa
+          curl --fail --silent --show-error --location --retry 3 \
+            https://archive.mesa3d.org/mesa-26.1.6.tar.xz -o /tmp/msc-mesa/mesa.tar.xz
+          printf '%s  %s\n' 5296b88a0f1e012e2cb9ada150a2bbadf728ca81e5a4fb2ab43c83a4d2158606 \
+            /tmp/msc-mesa/mesa.tar.xz | sha256sum --check
+          tar --no-same-owner -xf /tmp/msc-mesa/mesa.tar.xz -C /tmp/msc-mesa
+          patch --fuzz=0 -p1 -d /tmp/msc-mesa/mesa-26.1.6 \
+            -i "$PWD/.github/ci/mesa-26.1.6-l3-affinity.patch"
+          meson setup /tmp/msc-mesa/build /tmp/msc-mesa/mesa-26.1.6 \
+            --buildtype release --wrap-mode nodownload \
+            -Dplatforms= -Dgallium-drivers=llvmpipe -Dvulkan-drivers= \
+            -Dglx=disabled -Dgbm=disabled -Degl=enabled -Dglvnd=enabled \
+            -Dllvm=enabled -Dgallium-va=disabled -Dvideo-codecs=
+          meson compile -C /tmp/msc-mesa/build --jobs 2
+          meson devenv -C /tmp/msc-mesa/build --dump
       - name: AddressSanitizer and UBSan build and C++ tests
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
@@ -82,7 +107,10 @@ jobs:
         run: |
           cmake -S . -B build/quality-sanitizers -DCMAKE_TOOLCHAIN_FILE="$PWD/build/conan/conan_toolchain.cmake" -DCMAKE_BUILD_TYPE=Debug -DMSC_ENABLE_SANITIZERS=ON -DMSC_WARNINGS_AS_ERRORS=OFF -DMSC_ENABLE_BENCHMARKS=ON -DMSC_ENABLE_OPENGL_TESTS=ON -DMSC_ENABLE_TESTS=ON -DPython_EXECUTABLE=/tmp/msc-tools/bin/python
           cmake --build build/quality-sanitizers --parallel 2
-          EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ctest --test-dir build/quality-sanitizers --output-on-failure --no-tests=error --output-junit "$PWD/build/quality-sanitizers/tests.xml"
+          EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+            meson devenv -C /tmp/msc-mesa/build ctest \
+              --test-dir "$PWD/build/quality-sanitizers" --output-on-failure --no-tests=error \
+              --output-junit "$PWD/build/quality-sanitizers/tests.xml"
       - name: Upload correctness reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

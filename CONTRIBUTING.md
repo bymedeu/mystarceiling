@@ -113,8 +113,12 @@ PRs targeting `main` run one sequential required `quality` job: standard
 Conventional Commit and PR-title actions, warning-free build/CTest and offline
 Python tests, ASan/UBSan build/CTest, Lizard, cppcheck and final clang-format.
 The ordinary CI build also enables `MSC_ENABLE_COVERAGE=ON` and generates gcovr
-8.7 HTML/XML reports. Coverage and sanitizer instrumentation are mutually
-exclusive and must never be used for performance measurements. Test XML, logs
+8.7 HTML/XML reports. It uses Debian's backported Mesa packages. The sanitizer
+step uses a pinned surfaceless EGL/llvmpipe build of the same Mesa release with
+the [Zen L3 affinity patch](.github/ci/mesa-26.1.6-l3-affinity.patch), which
+releases the affinity table with the driver module. Coverage and sanitizer
+instrumentation are mutually exclusive and must never be used for performance
+measurements. Test XML, logs
 and coverage are retained as a versioned artifact for 14 days.
 Builds and analyzers check the proposed merge tree; commit policy checks PR
 commits. CI has no source write permission. Remote main protection requires PRs
