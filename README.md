@@ -1,204 +1,138 @@
 <div align="center">
 
-<img width="100%" src="docs/assets/night-sky-banner.svg" alt="MyStarCeiling — animated night-sky banner"/>
+<img width="100%" src="docs/assets/night-sky-banner.svg" alt="MyStarCeiling night sky"/>
 
 # MyStarCeiling
 
-### Recreate the night sky. Any place. Any time.
+Offline stellar catalogues and animated sky rendering.
 
-[![Status](https://img.shields.io/badge/Status-M1%20complete-111827)]()
-[![Language](https://img.shields.io/badge/C%2B%2B-26-00599C?logo=cplusplus)]()
-[![Platform](https://img.shields.io/badge/Platform-Linux-0F172A?logo=linux)]()
-[![Focus](https://img.shields.io/badge/Focus-Astronomy%20%2B%20Simulation-4338CA)]()
+![C++26](https://img.shields.io/badge/C%2B%2B-26-00599C?logo=cplusplus)
+![Linux](https://img.shields.io/badge/Platform-Linux-0F172A?logo=linux)
 
 </div>
 
----
+MyStarCeiling is a C++26 application for preparing astronomical catalogues and
+rendering animated stellar skies with OpenGL. It works with local data and
+includes a separate Google Benchmark executable.
 
-## Overview
+## Capabilities
 
-MyStarCeiling is a C++ engine for reconstructing, generating, modifying, and
-rendering night skies.
+- Build compact, brightness-ordered binary catalogues from Gaia and Hipparcos-2 data.
+- Inspect catalogue metadata and load a requested prefix without reopening raw sources.
+- Render magnitude-driven light, prepared stellar colours, glow, rays and deterministic scintillation.
+- Measure CPU operations, GPU kernels and rendering stages; retain samples in JSON,
+  and compare compatible benchmark runs.
 
-Given an observer, a location, and a time, it aims to reproduce the visible sky
-from astronomical catalog data. The same engine can generate deterministic
-synthetic skies and apply explicit artistic modifications without confusing
-them with reconstructed observations.
+Choose an observer and an initial sky instant at launch. The camera starts
+at the zenith while astronomical time runs and the stars twinkle. **W** and
+**S** aim toward the north and south celestial poles and stop when they reach
+them. **A** and **D** turn around the celestial axis and rotate the view around
+the centered pole when the camera is aimed there. **Q** and **E** zoom out
+and in. You can look below the geometric horizon, including while astronomical
+time is paused.
 
-MyStarCeiling is intended to work offline and to remain independent of any
-single output device. Its generated scenes may be displayed on screen, exported
-for other software, or eventually used to drive optical-fibre and LED ceiling
-installations.
+**K** toggles astronomical pause, **J** and **L** progressively slow or speed up
+playback, and **I** reverses direction. Tap for a small step or hold to ramp
+the rate. **Space** toggles picture mode, which holds the current view and
+freezes both clocks. **Escape** closes the window. During playback, OpenGL
+rotates the loaded stellar directions to the current sky instant before
+projecting them through the camera.
 
-The project is also a serious exploration of modern C++ applied to a
-substantial astronomy, systems, and performance problem. Its implementation
-emphasizes ownership, data modeling, numerical correctness, algorithms,
-testing, architecture, scalability, profiling, and measured optimization.
+## Quick start
 
-## Licence
-
-Original MyStarCeiling software is licensed under the [MIT License](LICENSE),
-copyright (c) 2026 bymedeu, using the [official MIT text](https://opensource.org/license/mit).
-Dependencies and catalogue data retain their own licences and attribution
-requirements; this licence does not relicense them.
-
----
-
-## Run the completed M1 slice
-
-After configuring the project, build and test with:
+Follow the [build instructions](CONTRIBUTING.md) to configure the pinned toolchain
+and native dependencies, then compile:
 
 ```sh
-cmake --build build -j4
-ctest --test-dir build --output-on-failure
-build/src/cli/mystarceiling_cli \
-  data/gaia-dr3/gaia-dr3.csv.gz \
-  data/hipparcos2/runs/20260912T191816.016104Z/hipparcos2-supplement.csv.gz \
-  /tmp/msc-m1.bin
+cmake --build build/quality --parallel 2
 ```
 
-The Gaia argument uses the completed local archive's ordered prefix. The existing
-Hipparcos preparation is tied to the previous Gaia snapshot; see the
-[acquisition and supplement caveat](docs/project-state.md#acquisition-status).
-The application selects 4096 combined Gaia/Hipparcos stars, calculates the fixed
-Toulouse sky, and applies an owner-approved **temporary G<=4 display filter**.
-It requires a working graphical session. **M1 is complete on 2026-09-13**, with
-117 passing tests and owner visual review of the combined application.
-**M2 is the next planning target.** Automatic visibility and future CLI/GUI
-controls remain unimplemented; see the screenshot and evidence in the
-[M1 record](docs/milestones/m1-fixed-toulouse-sky.md).
+Open an existing prepared catalogue:
 
-## Product Objectives
+```sh
+bin/debug/msc catalogue info --catalogue /path/to/catalogue.bin
+bin/debug/msc view --catalogue /path/to/catalogue.bin --magnitude 6 --quantity 128000 \
+  --location '43.6045, 1.4440' --time '2026-01-15 21:30' --timezone Europe/Paris
+```
 
-The project aims to:
+`view` requires `--location` or a saved `[view].location` string. `--location`
+takes precedence, and an invalid value stops the launch. Coordinates work
+without extra data. For names such as `Toulouse, France`, follow the
+[offline place-name setup](docs/decisions/application-controls.md#offline-place-name-setup).
 
-- reconstruct skies from real stellar catalogs such as Gaia and Hipparcos;
-- perform explicit, validated coordinate transformations for a declared
-  observer and instant;
-- estimate stellar positions across time from the best available measurements
-  while exposing model limitations and uncertainty;
-- produce realistic brightness, color, glow, exposure, and sky projections;
-- represent each scene as structured celestial-object data rather than only as
-  pixels;
-- support real-time, accelerated, slowed, paused, and configurable day/night
-  simulation;
-- generate reproducible synthetic skies;
-- apply traceable artistic modifications and procedural events;
-- scale from small validated fixtures to large catalogs, with reproducible
-  profiling and benchmark evidence;
-- export scenes in readable and high-throughput formats;
-- keep astronomy, simulation, rendering, and output hardware independent.
+`--time` overrides the optional quoted `[view].time` setting. With neither,
+the viewer samples the current instant once at launch. Pass `--time now` to
+override a saved timestamp. The viewer prints the local start time, zone and
+UTC replay timestamp to stdout. In a terminal, stdout also shows the live UTC
+sky time, playback speed, camera angles and key feedback. Use `--time 2016-01-01T00:00:00Z` to
+reproduce the former fixed instant. See the [startup time reference](docs/decisions/application-controls.md#startup-time)
+for accepted timestamps and zone selection. The viewer shows an approximate
+sky by rotating prepared J2016 stellar directions.
 
----
+Use `--time-paused=true` to start paused and `--time-speed=N`
+to set the initial speed. The default `100` is real time, `1` is 0.01×, and
+`1000` is 10×. The viewer displays rates as multipliers such as `x1` and
+`x3.76`. See the [playback controls](docs/decisions/application-controls.md#astronomical-playback)
+for TOML settings and configurable keys. The [camera reference](docs/decisions/application-controls.md#camera-and-zoom)
+describes projection, field of view and the display magnitude cutoff.
 
-## Design Principles
+To prepare a catalogue from local source files:
 
-See [Contributing](CONTRIBUTING.md) for local checks, branch/PR policy and the
-current enforcement limitations.
+```sh
+bin/debug/msc catalogue build \
+  --gaia /path/to/gaia.csv.gz \
+  --hipparcos /path/to/hipparcos-supplement.csv.gz \
+  --catalogue /path/to/catalogue.bin --capacity 128000
+```
 
-Scientific inputs and artistic controls remain distinct. Reconstructed skies
-should be validated against authoritative astronomical references, while
-synthetic and modified skies should remain reproducible and clearly identified.
+Fresh configurations build and load 128 000 records by default. The optional
+`--magnitude` sets an inclusive G-like cutoff before scene construction. With a cutoff,
+`--quantity` caps the number loaded. The viewer reports which limit was reached
+and how many loaded stars were above the horizon at launch. See the
+[catalogue documentation](docs/README.md) for source preparation and data conventions.
 
-The engine's canonical output is a structured snapshot or stream of visible
-celestial objects. Screen renderers, data exporters, and future ceiling systems
-consume that representation independently.
+Settings use the XDG configuration directory, normally
+`~/.config/mystarceiling/config.toml`. Use `--config FILE` to choose another file;
+CLI overrides apply to the current invocation. Run `bin/debug/msc --help` for
+available commands and options.
 
-MyStarCeiling targets C++26 and Linux first, with correctness, explicit
-conventions, deterministic behavior, clear architecture, and evidence-driven
-performance work as core engineering requirements. Optimizations follow
-measurement and profiling rather than speculation.
+CMake creates executables under `bin/debug/` and `bin/release/`, with separate
+sanitizer and coverage directories.
 
-The verified toolchain is GCC 16.2 with CMake 4.4. CMake 3.25 or newer and a
-compiler with C++26 support are required; older CMake/compiler combinations
-may not recognize the needed standard flag. GCC 16 and newer also enable
-experimental C++26 reflection (`-freflection`). Reflection support in other
-compilers is not guaranteed.
+## Benchmarks
 
----
+Build the [optimized benchmark target](CONTRIBUTING.md#rendering-benchmarks), then
+record a baseline and compare a later run:
 
-## Algorithmic Ownership Gate
+```sh
+bin/release/msc_bench --benchmark_format=console,json --benchmark_out=/tmp/baseline.json
+bin/release/msc_bench --benchmark_format=console,json \
+  --benchmark_compare=/tmp/baseline.json --benchmark_out=/tmp/current.json
+bin/release/msc_bench legend
+```
 
-AI-generated implementation is welcome; ownership of the algorithms, data
-structures, and important decisions stays with the owner. Before non-trivial
-implementation, stop until the owner can explain the problem, data structures,
-data flow, correctness assumptions, time and memory complexity, alternatives,
-and debugging or optimization starting points in their own words, then explicitly
-approve implementation. Missing understanding requires explanation, questions,
-and owner teach-back; documentation or model answers alone do not pass the gate.
-These are understanding criteria, not a questionnaire to repeat: discussion and
-focused follow-ups can establish them in any order.
+Rendering defaults to one million submitted stars and seven repetitions per
+case. The default suite registers all 21 cases, including CPU instance packing,
+completed instance-buffer setup, concentrated positions, a magnitude limit of
+2.5 and 1920×1080 rendering alongside the existing normal reference. Counts,
+filters, timing and output settings are configurable in TOML or through the CLI. Console tables group each selected size into CPU preparation,
+Normal rendering (overall and stage timings), Rendering experiments, and isolated
+GPU calculation throughput, with fixed workloads shown once. Packing uses scoped
+CPU/wall ns per star and stars/s; buffer setup has a separate host-wall ms/setup
+section. Its return and completed intervals overlap. These preparation cases
+have no scaling models. See the
+[measurement contract](docs/milestones/m3-benchmarking.md#slice-9--instance-packing-and-buffer-setup)
+for timing boundaries and interpretation.
+Clear labels such as Twinkle off and Uniform star shape describe appearance changes; inline
+comparison deltas remain available. JSON retains native case IDs, individual
+repetitions and measurement metadata. Progress shows elapsed decimal seconds
+without a bar or ETA; `msc_bench legend` explains labels, exposure units and light
+streaks.
 
-Depth is proportional to the change; mechanical work and trivial plumbing do
-not require this ceremony. Gaps in existing mechanisms are understanding debt
-to close before building important functionality on them. The current catalogue
-pipeline is the first checkpoint, required before the next substantial
-implementation task; see [current project state](docs/project-state.md).
-The enforceable rule lives in the portfolio-level
-[AGENTS.md](../AGENTS.md#algorithmic-ownership-gate).
+## Documentation
 
-## Status
-
-MyStarCeiling is in early development. The fixed M1 Toulouse path now loads real catalogue data, transforms it, and renders a zenith view. Owner visual acceptance is recorded; configurable observer/time controls and measured scaling remain future work.
-
-## Milestones
-
-Dates below are **planning estimates**, revised on 2026-10-18 from owner
-capacity constraints: roughly alternating project weeks now, with significantly
-lower availability starting January–February 2027. They are capacity assumptions,
-not hourly estimates. Detailed scope remains **to discuss**, not implementation
-approval. Reduce optional scope before correctness or reproducible evidence.
-
-| Stage | Planning estimate | Intended evidence / scope to discuss |
-| --- | --- | --- |
-| M0 — Typed astronomy foundations | Existing foundations retained | Working typed path supporting M1; no new accuracy claim |
-| M1 — Fixed Toulouse sky | Completed 2026-09-13 | Working 4096-source catalogue-to-screen baseline |
-| M2 — Ceiling appearance and data controls | 2026-12-13 | Realistic-looking colour/brightness, modest glow, magnitude-first selection, proposed optional quantity cap, useful bounded inspection/projection |
-| M3 — Validated observer and time | 2027-02-28 | Declared model/range, independent validation, controlled astronomical progression |
-| M4 — Million-source CPU baseline | 2027-04-25 | Actually measured 1,048,576-source pipeline and bounded-memory preparation baseline |
-| M5 — Profile-guided CPU work and output boundary | 2027-06-27 | Justified improvements, explicit consumer boundary, reproducible before/after evidence |
-| Clean release gate | 2027-08-31 | Demonstrable, documented, tested portable CPU release; July–August buffer and hardening |
-
-The clean project must be demonstrable by September 2027. July–August is reserved
-for validation, documentation, usability, reproducibility and scope recovery,
-without new mandatory features. A quantity control bounds selected work; it does
-not eliminate measured million-source scaling work. Larger nested workloads are
-measurement cases, not a requirement to display every source.
-
-The **16 GB Linux laptop has no NVIDIA GPU** and is the core delivery target.
-The RTX 3060 belongs to a **separate Windows desktop**; Linux there is only a
-future possibility. CUDA must not block portable CPU delivery. No desktop access,
-CUDA installation or system change is assumed.
-
-M6–M9 retain ambitions as a **conditional optional backlog**, with no mandatory
-2028 dates and no committed milestones after December 2027. At most **one**
-extension may be selected for September–December 2027, according to evidence,
-capacity and owner priority; selecting none is valid:
-
-- **M6 — CUDA comparison:** only for a justified measured workload and available
-  separate desktop/setup; include transfer/synchronization costs and CPU agreement.
-- **M7 — Large-catalogue runtime:** measured out-of-core processing within bounded
-  RAM; acquisition of 134,217,728 rows is already complete, but loading/rendering
-  them simultaneously is not demonstrated. Chunking, mapping, indexing or streaming
-  remain candidates requiring approval, not selected architecture.
-- **M8 — Physical bodies:** Sun/Moon/planet geometry, illumination and validated
-  events, with declared ephemerides/range; independent optional scope.
-- **M9 — Advanced physical, procedural and photographic appearance:** deterministic
-  synthetic skies, meteors/Perseids, clouds and bounded exposure experiments remain
-  ambitions, not a mandatory feature count. A bounded visible-light long-exposure
-  prototype could be the single extension. Full infrared/spectral realism is not
-  promised by release or by current catalogue data.
-
-Camera orientation and astronomical time remain independent. Share appropriate
-coordinate mathematics where justified, without forcing one universal implementation.
-M2 camera extent remains open; observer/time validation belongs to M3. See the
-focused M2 plan and appearance/output decisions before discussing implementation.
-
-See the [M2 planning note](docs/milestones/m2-ceiling-appearance.md),
-[appearance/output decisions](docs/decisions/ceiling-product-output.md) and
-[record-size accounting](docs/decisions/memory-accounting.md). The original
-2026-09-11 schedule is retained as superseded history in
-[objectives and decisions](docs/objectives-and-decisions.md#historical-milestone-schedule--approved-2026-09-11-superseded).
-
-The detailed decision record and milestone acceptance evidence live in
-[the project documentation](docs/README.md).
+- [Documentation index and catalogue preparation](docs/README.md)
+- [CLI and configuration reference](docs/decisions/application-controls.md)
+- [Rendering model and limits](docs/decisions/stellar-appearance-trial.md)
+- [Benchmark methodology](docs/milestones/m3-benchmarking.md)
+- [Build, testing and quality checks](CONTRIBUTING.md)

@@ -27,6 +27,8 @@
 *.lib
 
 # Executables
+/msc
+/msc_tests
 *.exe
 *.out
 *.app
@@ -37,12 +39,15 @@
 
 build/
 bin/
+/benchmark-results/
 .cache
 .conan2
 .cache/
 compile_commands.json
+/CMakeUserPresets.json
 
 *.private.*
+/docs/handoff.md
 
 # Large Gaia acquisition artifacts; distribution is not configured yet
 data/gaia-dr3/*.gz
@@ -59,3 +64,6 @@ __pycache__/
 
 # Local central Clang configuration cache
 .quality-style
+
+# Verbose acquisition traces remain local; manifests and query evidence are retained.
+data/hipparcos2/runs/*/acquisition-log.md

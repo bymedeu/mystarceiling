@@ -13,7 +13,7 @@ A bounded run committed 250,000 rows, verified the new gzip tail, strict orderin
 every new ID's SQLite ordinal and checkpoint/archive/index agreement before
 background continuation. The transient service used Restart=no, with no login or
 reboot persistence. The later completed acquisition supersedes intermediate counts.
-The owner logged in locally; agents used only an external jar path.
+Authentication took place locally, outside the acquisition tooling.
 
 ## Durable recovery contracts
 
@@ -49,8 +49,7 @@ quota/session refusals, redaction, lost responses, crash/replay paths, ordering,
 duplicates, byte caps, truncated archives and cleanup failures. The live bounded
 batch separately demonstrated real committed progress. Final archive verification
 has the distinct scope linked above; recovery alone did not prove completion.
-No C++ or scientific-selection change was part of recovery; the catalogue
-[understanding checkpoint](project-state.md#required-understanding-checkpoint) stays open.
+Recovery preserved the C++ implementation and scientific selection.
 
 The existing downloader still emits verbose Markdown. Logger changes remain
 future implementation scope; this cleanup changes documentation only. There is

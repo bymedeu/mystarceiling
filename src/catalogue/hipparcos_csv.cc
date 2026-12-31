@@ -1,5 +1,7 @@
 #include <mystarceiling/catalogue/hipparcos_csv.hh>
 
+#include "prepare_star.hh"
+
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -9,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <mystarceiling/catalogue/catalogue_star.hh>
+#include <mystarceiling/catalogue/stellar_colour.hh>
 #include <mystarceiling/core/astronomy/star.hh>
 #include <mystarceiling/core/astronomy/stellar_measurements.hh>
 #include <mystarceiling/core/coordinates/declination.hh>
@@ -17,7 +20,6 @@
 #include <mystarceiling/core/coordinates/right_ascension.hh>
 #include <mystarceiling/core/maths/angle.hh>
 #include <mystarceiling/core/time/reference_epoch.hh>
-#include <optional>
 #include <spdlog/spdlog.h>
 #include <string>
 #include <string_view>
@@ -172,16 +174,20 @@ namespace msc::catalogue
             const auto parallax = Parallax::try_from_milliarcseconds(values[5]);
             const auto magnitude =
                 ApparentMagnitude::try_from_gaia_g(values[9]);
-            return CatalogueStar{
-                source_id, CatalogueSource::Hipparcos2,
-                Star{*epoch, IcrsDirection{*ra, *dec},
-                     ProperMotionComponents{.right_ascension_cos_declination =
-                                                *pmra,
-                                            .declination = *pmdec},
-                     *parallax, *magnitude, std::nullopt}};
+            const auto colour = colour_from_hipparcos_b_v(values[7]);
+            const auto prepared =
+                prepare_star(source_id, CatalogueSource::Hipparcos2,
+                             Star{*epoch, IcrsDirection{*ra, *dec},
+                                  ProperMotionComponents{
+                                      .right_ascension_cos_declination = *pmra,
+                                      .declination = *pmdec},
+                                  *parallax, *magnitude, *colour});
+            if (!prepared)
+                return std::unexpected{HipparcosRowError::InvalidPropagation};
+            return *prepared;
         }
 
-        std::expected<void, HipparcosFileError>
+        std::expected<unsigned, HipparcosFileError>
         read_header(gzFile file, std::array<char, 4096>& buffer)
         {
             if (gzgets(file, buffer.data(), static_cast<int>(buffer.size())) ==
@@ -189,12 +195,17 @@ namespace msc::catalogue
                 return std::unexpected{
                     HipparcosFileError{HipparcosFileErrorCode::ReadFailed,
                                        "Could not read Hipparcos header"}};
-            if (strip_line_ending(buffer.data()) != expected_header)
+            const auto header = strip_line_ending(buffer.data());
+            if (header ==
+                std::string{expected_header} +
+                    ",gaia_source_id,excluded_gaia_source_id")
+                return 2;
+            if (header != expected_header)
                 return std::unexpected{
                     HipparcosFileError{HipparcosFileErrorCode::InvalidHeader,
                                        std::string{buffer.data()}}};
 
-            return {};
+            return 0;
         }
         std::expected<void, HipparcosFileError> gzip_status(gzFile file)
         {
@@ -206,10 +217,38 @@ namespace msc::catalogue
                     error_text == nullptr ? "gzip read failure" : error_text}};
             return {};
         }
-        void accept_row(std::string_view line, HipparcosLoadResult& result)
+        bool extract_preference(std::string_view& line, u64& gaia_id)
+        {
+            const auto comma = line.rfind(',');
+            if (comma == std::string_view::npos ||
+                !parse_number(line.substr(comma + 1), gaia_id))
+                return false;
+            line = line.substr(0, comma);
+            return true;
+        }
+
+        bool extract_links(std::string_view& line, unsigned columns,
+                           u64& gaia_id, u64& excluded_id)
+        {
+            if (columns == 2 && !extract_preference(line, excluded_id))
+                return false;
+            if (columns != 0 && !extract_preference(line, gaia_id))
+                return false;
+            return gaia_id == 0 || excluded_id == 0;
+        }
+
+        void accept_row(std::string_view line, HipparcosLoadResult& result,
+                        unsigned preference_columns)
         {
             ++result.statistics.rows_seen;
             const std::size_t row_number = result.statistics.rows_seen + 1;
+            u64 gaia_id{}, excluded_id{};
+            if (!extract_links(line, preference_columns, gaia_id, excluded_id))
+            {
+                reject(result.statistics, HipparcosRowError::InvalidSourceId,
+                       row_number);
+                return;
+            }
             const auto numbers = parse_row_numbers(line);
             const auto star = numbers
                 ? parse_star(*numbers)
@@ -221,6 +260,10 @@ namespace msc::catalogue
                 return;
             }
             result.stars.push_back(*star);
+            if (gaia_id != 0)
+                result.gaia_preferences.emplace(star->source_id(), gaia_id);
+            if (excluded_id != 0)
+                result.excluded_gaia_ids.insert(excluded_id);
             ++result.statistics.accepted;
         }
     } // namespace
@@ -242,7 +285,7 @@ namespace msc::catalogue
         while (gzgets(file.get(), buffer.data(),
                       static_cast<int>(buffer.size())) != nullptr)
         {
-            accept_row(strip_line_ending(buffer.data()), result);
+            accept_row(strip_line_ending(buffer.data()), result, *header);
         }
 
         const auto status = gzip_status(file.get());

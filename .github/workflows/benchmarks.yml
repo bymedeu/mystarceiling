@@ -1,0 +1,193 @@
+name: benchmark observations
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/benchmarks/data/**'
+      - 'docs/benchmarks/history.svg'
+      - 'docs/benchmarks/index.json'
+      - 'docs/benchmarks/index.md'
+      - 'docs/benchmarks/README.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/benchmarks/data/**'
+      - 'docs/benchmarks/history.svg'
+      - 'docs/benchmarks/index.json'
+      - 'docs/benchmarks/index.md'
+      - 'docs/benchmarks/README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Superseded PR observations can stop; successful main runs must reach publication.
+  group: benchmarks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cpu-observations:
+    name: Optional CPU benchmark observations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container: gcc:16.2.0-trixie
+    env:
+      CONAN_HOME: ${{ github.workspace }}/.conan2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Align checkout ownership
+        run: chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+      - name: Native and pinned build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-venv pkg-config libgl-dev libegl1-mesa-dev libgl1-mesa-dri libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libwayland-dev libxkbcommon-dev wayland-protocols
+          python3 -m venv /tmp/msc-tools
+          /tmp/msc-tools/bin/pip install conan==2.33.0 cmake==4.4.4 Jinja2==3.1.6 MarkupSafe==3.0.3
+          echo /tmp/msc-tools/bin >> "$GITHUB_PATH"
+      - name: Optimized benchmark build
+        run: |
+          conan install . -pr:h ./profiles/gcc16 -pr:b ./profiles/gcc16 -s:h build_type=Release -s:b build_type=Release -of build/conan-release --build=missing
+          cmake -S . -B build/benchmarks -DCMAKE_TOOLCHAIN_FILE="$PWD/build/conan-release/conan_toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DMSC_ENABLE_BENCHMARKS=ON -DMSC_ENABLE_TESTS=OFF -DMSC_WARNINGS_AS_ERRORS=ON -DPython_EXECUTABLE=/tmp/msc-tools/bin/python
+          cmake --build build/benchmarks --target mystarceiling_bench --parallel 2
+      - name: Million-source CPU observations
+        run: |
+          bin/release/msc_bench --benchmark_format=console,json --benchmark_out="$PWD/benchmark-results/benchmarks.json" --benchmark_counts=1000000 --benchmark_reference=1000000 --benchmark_memory_budget_mib=2048 --benchmark_filter='^cpu/(icrs_to_enu|scintillation_frame)/' --benchmark_min_time=0.1s --benchmark_min_warmup_time=0.05 --benchmark_repetitions=7 --benchmark_allow_extrapolation=false --benchmark_enable_random_interleaving=false --benchmark_dry_run=false --benchmark_time_unit= --benchmark_perf_counters= --benchmark_context= --v=0
+      - name: Validate repetitions and generate CPU history preview
+        run: |
+          mkdir -p "$RUNNER_TEMP/cpu-history"
+          cp -a docs/benchmarks/. "$RUNNER_TEMP/cpu-history/"
+          python3 tools/benchmark_history.py --root "$RUNNER_TEMP/cpu-history" add benchmark-results/benchmarks.json \
+            --revision "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --runner-label 'ubuntu-24.04 / gcc:16.2.0-trixie' \
+            --runner-image "${ImageOS:-unknown}/${ImageVersion:-run-$GITHUB_RUN_ID}" \
+            --case-set cpu-v2 --repetitions 7
+      - name: Upload versioned benchmark results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msc-bench-linux-gcc16-release-cpu-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: benchmark-results/benchmarks.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload history preview (no repository writes)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msc-cpu-history-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cpu-history/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-history:
+    name: Propose CPU history through a PR (opt-in)
+    needs: cpu-observations
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.cpu-observations.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: cpu-benchmark-history-publication
+      # Unlike the default single pending slot, this preserves queued observations.
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Check optional publication credential
+        id: credential
+        env:
+          HISTORY_TOKEN: ${{ secrets.BENCHMARK_HISTORY_TOKEN }}
+        run: |
+          if [ -n "$HISTORY_TOKEN" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo 'History PR skipped: BENCHMARK_HISTORY_TOKEN is not configured. Native JSON and the SVG/index preview remain in this run’s 30-day artifacts. Normal benchmark runs require no PAT.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: steps.credential.outputs.available == 'true'
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download only this successful main run's preview
+        if: steps.credential.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPORT_KEY: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "msc-cpu-history-$REPORT_KEY" --dir "$RUNNER_TEMP/cpu-history"
+      - name: Append retained observation and open or update the history PR
+        if: steps.credential.outputs.available == 'true'
+        env:
+          # Never exposed to benchmark code or pull_request jobs. No GITHUB_TOKEN fallback:
+          # that token cannot provide ordinary unattended PR CI.
+          GH_TOKEN: ${{ secrets.BENCHMARK_HISTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPORT_KEY: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          branch=automation/cpu-benchmark-history
+          git config user.name 'msc-benchmark-history'
+          git config user.email 'msc-benchmark-history@users.noreply.github.com'
+          gh auth setup-git
+          git fetch origin main
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch:refs/remotes/origin/$branch"
+            git switch -c "$branch" "origin/$branch"
+            if ! git merge --no-ff --no-commit origin/main; then
+              # Only derived indexes may conflict; immutable per-run files are additive.
+              while IFS= read -r path; do
+                case "$path" in
+                  docs/benchmarks/history.svg|docs/benchmarks/index.json|docs/benchmarks/index.md|docs/benchmarks/README.md)
+                    git checkout --theirs -- "$path"
+                    git add -- "$path"
+                    ;;
+                  *) echo "Unexpected merge conflict: $path" >&2; exit 1 ;;
+                esac
+              done < <(git diff --name-only --diff-filter=U)
+            fi
+            if [ -f .git/MERGE_HEAD ]; then
+              git commit -m 'chore(bench): merge main into history branch'
+            fi
+          else
+            git switch -c "$branch" origin/main
+          fi
+          mkdir -p docs/benchmarks/data
+          # Copy only this run; keep observations from earlier, still-unmerged runs.
+          for suffix in json meta.json; do
+            source="$RUNNER_TEMP/cpu-history/data/$REPORT_KEY.$suffix"
+            target="docs/benchmarks/data/$REPORT_KEY.$suffix"
+            if [ -e "$target" ]; then
+              cmp "$source" "$target"
+            else
+              cp "$source" "$target"
+            fi
+          done
+          python3 tools/benchmark_history.py render
+          git add -- docs/benchmarks/data docs/benchmarks/history.svg docs/benchmarks/index.json docs/benchmarks/index.md docs/benchmarks/README.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore(bench): retain CPU benchmark version history'
+          fi
+          # Normal fast-forward branch push only; protected main is never pushed.
+          git push origin "HEAD:refs/heads/$branch"
+          if git diff --quiet origin/main HEAD -- docs/benchmarks; then
+            echo 'This observation is already on main; no history PR needed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          url=$(gh pr list --base main --head "$branch" --state open --json url --jq '.[0].url // empty')
+          if [ -z "$url" ]; then
+            cat > "$RUNNER_TEMP/history-pr.md" <<'EOF'
+          Retain original successful main-run CPU JSON, CI provenance, and a regenerated throughput SVG/table. Lines connect matched workload/build/fixture/hardware cohorts; shared-runner variation is observation, not an automatic regression verdict.
+
+          This rolling PR preserves earlier unmerged observations. Required quality checks and normal review/merge protection apply; no automatic merge is requested. GPU performance remains machine-specific. See `docs/benchmarks/README.md` for statistics and publication policy.
+          EOF
+            url=$(gh pr create --base main --head "$branch" --title 'chore(bench): update CPU benchmark history' --body-file "$RUNNER_TEMP/history-pr.md")
+          fi
+          echo "History proposed for normal review and required CI: $url" >> "$GITHUB_STEP_SUMMARY"

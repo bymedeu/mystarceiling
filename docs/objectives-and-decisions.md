@@ -1,9 +1,7 @@
 # MSC objectives and decisions
 
-Captured from the owner discussion beginning on 2026-09-08. This is the detailed
-scope, learning, and decision record. It now includes the approved milestone
-schedule, while AGENTS.md remains authoritative for ownership modes and delivery
-gates. Recording a milestone does not authorize its implementation.
+This record preserves project-wide decisions and historical context. See the
+[Project roadmap](https://github.com/users/bymedeu/projects/5) for current scope.
 
 ## Product ambition stated by the owner
 
@@ -79,78 +77,32 @@ implementation-status statements below are dated history; use
   required values are rejected rather than converted to default numeric values.
 - Prefer short aliases for fixed-width integer types in .cc files. Avoid defining
   these aliases in public headers by default. This is the owner's style preference.
-- When requesting permission, show the exact command to be run each time.
-- Benchmark subsets are nested brightness-ordered prefixes of 4,096, 65,536,
-  262,144, and 1,048,576 records. The target application catalogue is the
-  134,217,728-record prefix subject to the 10 GB acquisition cap.
-- The owner directs requirements and important engineering decisions, and wants
-  the assistant to teach, explain alternatives, and disagree when warranted.
+- Retained acquisition/reference prefixes include 4,096, 65,536, 262,144 and
+  1,048,576 records. The 134,217,728-record acquisition fits the 10 GB source cap;
+  it is not a simultaneous-runtime commitment. M3/M6 select measured workloads
+  without a mandatory 1M gate; see the [current roadmap](https://github.com/users/bymedeu/projects/5).
 
-## Current planning baseline — revised 2026-10-18
+## Current planning baseline — revised 2026-10-28
 
-Dates below are **planning estimates**, revised on 2026-10-18 from owner
-capacity constraints: roughly alternating project weeks now, with significantly
-lower availability starting January–February 2027. They are capacity assumptions,
-not hourly estimates. Detailed scope remains **to discuss**, not implementation
-approval. Reduce optional scope before correctness or reproducible evidence.
-
-| Stage | Planning estimate | Intended evidence / scope to discuss |
-| --- | --- | --- |
-| M0 — Typed astronomy foundations | Existing foundations retained | Working typed path supporting M1; no new accuracy claim |
-| M1 — Fixed Toulouse sky | Completed 2026-09-13 | Working 4096-source catalogue-to-screen baseline |
-| M2 — Ceiling appearance and data controls | 2026-12-13 | Realistic-looking colour/brightness, modest glow, magnitude-first selection, proposed optional quantity cap, useful bounded inspection/projection |
-| M3 — Validated observer and time | 2027-02-28 | Declared model/range, independent validation, controlled astronomical progression |
-| M4 — Million-source CPU baseline | 2027-04-25 | Actually measured 1,048,576-source pipeline and bounded-memory preparation baseline |
-| M5 — Profile-guided CPU work and output boundary | 2027-06-27 | Justified improvements, explicit consumer boundary, reproducible before/after evidence |
-| Clean release gate | 2027-08-31 | Demonstrable, documented, tested portable CPU release; July–August buffer and hardening |
-
-The clean project must be demonstrable by September 2027. July–August is reserved
-for validation, documentation, usability, reproducibility and scope recovery,
-without new mandatory features. A quantity control bounds selected work; it does
-not eliminate measured million-source scaling work. Larger nested workloads are
-measurement cases, not a requirement to display every source.
-
-The **16 GB Linux laptop has no NVIDIA GPU** and is the core delivery target.
-The RTX 3060 belongs to a **separate Windows desktop**; Linux there is only a
-future possibility. CUDA must not block portable CPU delivery. No desktop access,
-CUDA installation or system change is assumed.
-
-M6–M9 retain ambitions as a **conditional optional backlog**, with no mandatory
-2028 dates and no committed milestones after December 2027. At most **one**
-extension may be selected for September–December 2027, according to evidence,
-capacity and owner priority; selecting none is valid:
-
-- **M6 — CUDA comparison:** only for a justified measured workload and available
-  separate desktop/setup; include transfer/synchronization costs and CPU agreement.
-- **M7 — Large-catalogue runtime:** measured out-of-core processing within bounded
-  RAM; acquisition of 134,217,728 rows is already complete, but loading/rendering
-  them simultaneously is not demonstrated. Chunking, mapping, indexing or streaming
-  remain candidates requiring approval, not selected architecture.
-- **M8 — Physical bodies:** Sun/Moon/planet geometry, illumination and validated
-  events, with declared ephemerides/range; independent optional scope.
-- **M9 — Advanced physical, procedural and photographic appearance:** deterministic
-  synthetic skies, meteors/Perseids, clouds and bounded exposure experiments remain
-  ambitions, not a mandatory feature count. A bounded visible-light long-exposure
-  prototype could be the single extension. Full infrared/spectral realism is not
-  promised by release or by current catalogue data.
-
-Camera orientation and astronomical time remain independent. Share appropriate
-coordinate mathematics where justified, without forcing one universal implementation.
-M2 camera extent remains open; observer/time validation belongs to M3. See the
-focused M2 plan and appearance/output decisions before discussing implementation.
-
-See [M2 planning](milestones/m2-ceiling-appearance.md) and
-[memory accounting](decisions/memory-accounting.md). The following original
-schedule is dated history and is superseded in its dates and mandatory scope.
+The [Project roadmap](https://github.com/users/bymedeu/projects/5) is the canonical current scope and
+planning table. M3 benchmarking precedes M4 documentation and M5 observer, time
+and camera work, including movement and zoom. M6 covers high-usage measurement
+and optimization without a mandatory 1M gate, including former M7's
+larger-catalogue scope under the old numbering. M7 retains profile-guided work,
+the output boundary and consolidation. Optional M8 covers CUDA comparison and
+optional M9 covers discrete objects. Conditional M10–M13 cover synthetic skies
+and customization, long exposure, strong-source illumination and clouds,
+respectively. Optional work remains conditional, with no newly assigned dates.
+Existing dated estimates have not been recalculated for the changed scope.
+See the [M3 design](milestones/m3-benchmarking.md), [M2 planning](milestones/m2-ceiling-appearance.md)
+and [memory accounting](decisions/memory-accounting.md).
 
 ## Historical milestone schedule — approved 2026-09-11 (superseded)
 
-The owner approved a performance-first ten-milestone sequence and asked for
-dated objectives. The public README contains each milestone's objective, newly
-introduced capabilities, and engineering problems. Target dates assume roughly
-alternating weeks between MyStarCeiling and another portfolio project, with
-lower availability beginning in February 2027. Dates are planning targets rather
-than promises; scope should contract before correctness or evidence is weakened.
+This section retains the original milestone numbering and dates. Its labels
+describe the superseded schedule, not the current roadmap above.
+
+The historical plan followed a performance-first milestone sequence.
 
 | Milestone | Target | Portfolio meaning |
 | --- | --- | --- |
@@ -165,10 +117,12 @@ than promises; scope should contract before correctness or evidence is weakened.
 | M8 — Solar-system geometry | 2028-02-27 | Physical objects and eclipse behavior |
 | M9 — Dynamic and synthetic skies | 2028-06-28 | Procedural and atmospheric stress workloads |
 
-M5 is the preferred June portfolio target because it demonstrates an end-to-end
-product, real scientific data, numerical validation, profiling, and measured CPU
-improvements. M6 strengthens the optimization story because it adds a defensible
-heterogeneous-computing comparison. CUDA precedes synthetic skies.
+Under that superseded numbering, M5 was the preferred June portfolio target
+because it would demonstrate an end-to-end product, real scientific data,
+numerical validation, profiling, and measured CPU
+improvements. M6 was intended to strengthen the optimization story with a
+defensible heterogeneous-computing comparison. That schedule placed CUDA before
+synthetic skies; current optional delivery remains conditional.
 
 ### M1 decisions
 
@@ -437,7 +391,7 @@ Reference: [Gaia DR3 source schema](https://gea.esac.esa.int/archive/documentati
   Suggested catalogue subsets around 64k, 128k, 256k, and 1M+ stars. These are
   candidate workloads, not finalized datasets or downloads.
 
-### Assistant recommendations, not selected implementation
+### Earlier design proposals
 
 Starting with a small Gaia subset is now recommended because the intended main
 source is Gaia and no loader is implemented. This avoids paying for an interim
@@ -501,7 +455,7 @@ small-query access, not bulk-query throughput or the suitability of a sample.
 The local g++ default target reports 8-bit bytes, sizeof(double)=8, binary
 significand precision 53, maximum exponent 1024, minimum exponent -1021, and
 IEC 60559 support. This matches binary64 double on this target. The C++ language
-itself leaves the representation implementation-defined. Assistant recommendation:
+itself leaves the representation implementation-defined. Proposed design:
 retain double where appropriate and add compile-time checks for the required
 representation when implementation is authorized. No checks or type changes
 were implemented. A 32-bit machine/program does not inherently imply a 32-bit double.
@@ -566,7 +520,7 @@ astrometric_params_solved, duplicated_source, and random_index. source_id stays;
 acquired records must have unique IDs. Zero radial motion remains an accepted
 calculation approximation. Proper motion and parallax remain required.
 The owner conditionally prefers BP-RP unless separate bands are worthwhile;
-the assistant recommends BP-RP for the initial renderer, with no demonstrated
+the earlier recommendation was BP-RP for the initial renderer, with no demonstrated
 colour improvement from the extra field. designation and a later name mapping
 were discussed, without choosing their representation.
 The owner prefers one brightness-ordered catalogue. Git LFS is under discussion,

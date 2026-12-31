@@ -22,6 +22,11 @@ if(NOT MSC_ENABLE_SANITIZERS)
 endif()
 
 option(MSC_ENABLE_TESTS "Enable testing" ON)
+option(MSC_ENABLE_BENCHMARKS "Build the developer Google Benchmark executable" OFF)
+option(MSC_ENABLE_COVERAGE "Instrument first-party correctness runs for gcovr" OFF)
+if(MSC_ENABLE_COVERAGE AND (MSC_ENABLE_SANITIZERS OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU"))
+    message(FATAL_ERROR "Coverage requires a separate GCC build without sanitizers")
+endif()
 
 add_subdirectory(src)
 
@@ -32,10 +37,25 @@ endif()
 
 # Apply project checks only to first-party targets, never fetched dependencies.
 option(MSC_WARNINGS_AS_ERRORS "Treat first-party warnings as errors" OFF)
+if(MSC_ENABLE_SANITIZERS)
+    set(msc_runtime_directory "${PROJECT_SOURCE_DIR}/bin/sanitizers")
+elseif(MSC_ENABLE_COVERAGE)
+    set(msc_runtime_directory "${PROJECT_SOURCE_DIR}/bin/coverage")
+else()
+    set(msc_runtime_directory
+        "${PROJECT_SOURCE_DIR}/bin/$<IF:$<BOOL:$<CONFIG>>,$<LOWER_CASE:$<CONFIG>>,debug>")
+endif()
 foreach(msc_target IN ITEMS mystarceiling_core mystarceiling_catalogue
-            mystarceiling_m1 mystarceiling_cli mystarceiling_renderer_gl
-            mystarceiling_tests)
+            mystarceiling_view_scene mystarceiling_launch mystarceiling_cli mystarceiling_renderer_gl
+            mystarceiling_tests mystarceiling_opengl_tests
+            mystarceiling_bench_support mystarceiling_bench mystarceiling_bench_tests
+            msc_bench_progress_probe mystarceiling_owned_process_worker)
     if(TARGET ${msc_target})
+        get_target_property(msc_target_type ${msc_target} TYPE)
+        if(msc_target_type STREQUAL "EXECUTABLE")
+            set_target_properties(${msc_target} PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY "${msc_runtime_directory}")
+        endif()
         if(MSC_WARNINGS_AS_ERRORS)
             target_compile_options(${msc_target} PRIVATE
                 "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang>:-Wall;-Wextra;-Werror>")
@@ -46,6 +66,10 @@ foreach(msc_target IN ITEMS mystarceiling_core mystarceiling_catalogue
                 -fno-omit-frame-pointer -g)
             target_link_options(${msc_target} PRIVATE
                 -fsanitize=address,undefined -fno-sanitize-recover=all)
+        endif()
+        if(MSC_ENABLE_COVERAGE)
+            target_compile_options(${msc_target} PRIVATE --coverage -O0 -g)
+            target_link_options(${msc_target} PRIVATE --coverage)
         endif()
     endif()
 endforeach()
